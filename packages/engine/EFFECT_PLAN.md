@@ -50,10 +50,11 @@ through `validate`. Termination is already "zero candidates", the ceiling is alr
    - `TRASH` → `_cardsMoveToTrash` from the card's *own* zone (hand vs field differ; field must go
      through `removeCardsFromField` with method TRASH, not a raw move)
    - `ADD_TO_HAND`, `RETURN_DON` — after the three above
-   - **Empty binding = no-op, skip the call.** `removeCardsFromField` throws on `[]`, and "K.O. 1"
-     against an empty board must fizzle, not crash.
-9. **Return `{ state, outcome }`** from the new arms (shape decision 1) so `PriorActionResolved` /
-   `bind` have something to read later. Don't retrofit `cardsDraw`.
+   - **Empty binding = no-op.** "K.O. 1" against an empty board must fizzle, not crash.
+     `removeCardsFromField` already returns early on `[]` (corrected 2026-11-15).
+9. ~~**Return `{ state, outcome }`** from the new arms (shape decision 1) so `PriorActionResolved` /
+   `bind` have something to read later. Don't retrofit `cardsDraw`.~~ ⚠️ **Dropped 2026-11-15** —
+   operations stay atomic; see "Replacement protocol and step state".
 10. **Author real cards in `src/cards/`**: one SELECTOR ("rest all opponent Characters"), one CHOICE
     ("K.O. up to 1 opponent Character with cost 3 or less"), tested through `reducer` against the
     registry.
@@ -142,12 +143,15 @@ Contained: nothing reads `EffectCost` today and `PAYMENT` throws from the steppe
 - one authored card in `src/cards/`, tested through the reducer.
 - **Carry the two shape decisions** (see the rung 2 note below): operations return
   `{ state, outcome }` so a caller can read what was applied; `selected` holds the resolved binding for
-  **all** target kinds, not only `PLAYER_CHOICE_TARGET`.
+  **all** target kinds, not only `PLAYER_CHOICE_TARGET`. ⚠️ **The first is dropped 2026-11-15** (see
+  "Replacement protocol and step state"); the second stands.
 - **NOT a third carry:** an explicit `completed | paused | failed` step outcome was proposed and
   **rejected 2026-11-07**. Pausing is implicit in `state.decisionPoint` being set, suspension is
   implicit in the replacement queue being non-empty, and payment failure is `applied < min` computed
   locally in the stepper's payment arm. The rule is just **advance the cursor unless the step left a
   reason not to** — see the pause rule under Targeting.
+  ⚠️ **REVERSED 2026-11-15** — with operations atomic there is no `applied` to compute failure from, so
+  an explicit `stepState` is now the design. See "Replacement protocol and step state".
 **Done when:** a real card rests both opponent Characters through `reducer(state, PLAY_CARD)` in one call.
 
 **3. Rung 3 — "K.O. 1 opponent Character."** All of the decision-point work, together, because none of
@@ -245,6 +249,9 @@ both boards must be grouped by `getCardInstance(state, id).controller` and appli
    "target all" is the same as clicking every target. Makes `selected` mean "the binding this step
    operates on" rather than "what the player clicked", which is the more useful invariant and the one
    that lets one comparison serve all three kinds.
+
+⚠️ **Both shape decision 1 above and the rejection below were overturned 2026-11-15** — operations stay
+atomic and an explicit `stepState` replaces the guard. See "Replacement protocol and step state".
 
 ~~Also carry an **explicit step outcome** (`completed | paused | failed`).~~ **REJECTED 2026-11-07 —
 there is no pause field and never was.** The pause rule is a GUARD, not state: `advanceEffect` advances
@@ -980,6 +987,8 @@ from being removed from the board."*
   payment verification, `PriorActionResolved` (*"K.O. 1 Character. If you do, draw 1"* — 28 cards), and
   replacement-aware feasibility. Build it once. This is also the value `bind` writes into `locals`,
   which is why binding belongs to the stepper rather than to the operation.
+  ⚠️ **Superseded 2026-11-15:** payment verification reads `stepState` instead, and operations stay
+  atomic. Only the no-replacement `PriorActionResolved` case still wants an outcome channel.
 - **The stepper gains a THIRD outcome: FAIL.** `completed` → advance the cursor; `paused` → hold it;
   `failed` → clear `currentEffect` and log the reason. On failure the cursor never reaches the
   `ResolutionStep`, so **resolution needs no payment checks whatsoever** — which is what keeps
@@ -989,17 +998,23 @@ from being removed from the board."*
   decisionPoint — its first step may be a `REQUIREMENT` that auto-resolves — so a check keyed only on
   `state.decisionPoint !== null` advances past the original operation, the replacement runs, and the
   original never applies. It looks like "the protection cancelled everything".
+  ⚠️ **Both bullets made explicit 2026-11-15** as `stepState` (`AWAITING_REPLACEMENT`, `DONE` +
+  outcome) — see "Replacement protocol and step state".
 - **A replacement runs as its own `EffectContext`, so `currentEffect` must be suspendable.** Reuse the
   ordering machinery rather than inventing a stack vocabulary: suspend the original onto
   `suspendedEffects`, stage the applicable replacements as a normal frame, let `commitEffectFrame` +
   the existing `effectQueue` logic promote them (so `RESOLVE_EFFECT_ORDER` gives the controller their
   ordering choice **for free**), and pop the suspended effect when the queue drains. One insertion in
   `step`, after the `effectQueue` block and before the phase switch.
+  ⚠️ **Superseded 2026-11-15:** a separate pending-operation STACK, checked ahead of `currentEffect`;
+  `currentEffect` stays in place, suspended. See "Replacement protocol and step state".
 - **`selected` needs a THIRD position.** `CardInstanceId[] | null` cannot distinguish *collecting* from
   *collected-and-frozen, replacements resolving*. On resume from a replacement a non-null `selected`
   with budget remaining looks like an open selection and the operation reopens collection. Shape:
   `{ picks: CardInstanceId[]; phase: "COLLECTING" | "CONFIRMED" } | null`. Still interpreter
   bookkeeping, so still not in `locals`.
+  ⚠️ **Superseded 2026-11-15:** the phase moves to `EffectContext.stepState`; `selected` holds only the
+  binding.
 - **Replacement DISCOVERY is a scan; only its EXECUTION is a context.** Discovery cannot be
   signal-activated: every activation path is post-hoc and past-tense, so an interrogative "about to be
   K.O.'d, anyone?" signal would need a non-committing emit path and a log that separates intents from
@@ -1014,6 +1029,8 @@ from being removed from the board."*
   original resumes. `selected` holds ids rather than snapshots (correctly — application must hit the
   live card), so every consuming operation needs a validity re-check at apply time and must skip
   members that have left the zone. A requirement on all of them, not a special case.
+  ⚠️ **Superseded 2026-11-15:** the hook filters stale subjects before each re-run, and operations
+  assert instead of skipping. See "Replacement protocol and step state".
 - **Player-chosen replacement order must NOT feed back into elimination.** Ordering is prompt-and-cost
   sequencing among the *survivors* of phase 2 and nothing more. If it could change which cards survive,
   order-independence is gone and with it the justification for canonical ordering. The frame/queue
@@ -1120,6 +1137,9 @@ operation changed — so **no amount of set subtraction can express it.**
   `GameState` (justified by `PriorActionResolved` and `bind` alone), and `selected` holds the resolved
   binding for **all** target kinds rather than only `PLAYER_CHOICE_TARGET` (a selector-based cost is then
   verifiable by the identical comparison, with no new field).
+  ⚠️ **Updated 2026-11-15:** "Do not build yet" is lifted and the first cost is dropped — see
+  "Replacement protocol and step state". The plan partition is refined to `withheld` only;
+  substitutions run as the replacement's own steps.
 
 ## Replacement: ONE mechanism, not two (2026-11-07)
 
@@ -1160,6 +1180,175 @@ replacement. **Rejected.**
   suppressor resolved and the suppression is continuous state `emit` reads. It is a replacement only if
   decided reactively at the moment of staging, with its own cost. Corpus-check before building: it
   decides whether this is a second interception site at all.
+
+## Replacement protocol and step state (2026-11-15)
+
+Turns the 2026-09-26 / 2026-09-27 / 2026-11-07 replacement sections from "the shape to leave room for"
+into a buildable protocol. The headline is what it does NOT need: **no operation changes its return
+type**, which is what makes step state and the replacement system near-term work rather than a sweep.
+Several earlier bullets are superseded; each carries a ⚠️ pointer back here.
+
+### Operations stay atomic
+
+- **Operations keep returning bare `GameState`.** Supersedes "operations return `{ state, outcome }`"
+  (2026-09-26, 2026-09-27, the rung 2 carries). Its first consumer was payment verification, and the
+  step state below answers that without touching ~56 operations and their callers. The one consumer
+  left is `PriorActionResolved` on a shortfall with **no** replacement involved — *"trash 2 from the top
+  of your deck"* with 1 card left, then *"if you do"*. Build an outcome channel when the first such card
+  is authored, not before.
+- **Hooks are installed only on chosen MECHANICAL operations**, never on every operation and never on a
+  compound one. Supersedes milestone 6b's "one function at the head of EVERY operation". The model is
+  `removeCardsFromField`: a battle K.O. reaches it with `cause: { kind: "BATTLE" }`, so the hook knows
+  its origin without a hook on `resolveBattle`. Hooking a compound operation is a future problem, taken
+  when a card demands it. This also answers 6b's sizing question — neither a pure query nor a resumable
+  operation: the hook suspends *before* mutating, and the replacement system finishes the operation.
+- **The pending entry is the hooked call's own arguments** (player, ids, method, position, cause).
+  Mechanical operations are already data-shaped, so no general operation-descriptor layer is needed.
+
+### Engine rules for hooks
+
+- **A hooked operation is only ever called in TAIL POSITION.** When the hook interrupts, the operation
+  still returns state normally; any code after it in the caller runs as if the operation had happened.
+  Today's only caller is a tail call ([battle.ts:97](src/game/operations/battle.ts) →
+  [main.ts:40](src/game/actions/main.ts)). A caller that needs more work afterwards moves it into a later
+  phase or step, where the conductor resumes it.
+- **The hook never sets a `decisionPoint`.** [reducer.ts](src/reducer.ts) calls `removeDecisionPoint`
+  immediately after the `apply*` handler returns, and the battle hook fires inside
+  `applyCompleteBattle`, so a prompt raised there is wiped. The hook pushes a pending entry and returns;
+  `step` raises the replacement prompt inside `advance`.
+- **Pending operations are a STACK on `state`**, not a single field. A replacement's own operation — its
+  cost, typically — can itself be interrupted, and a single field would overwrite the outer entry. Each
+  entry records what it interrupted: the effect beneath it (the next entry down, or `currentEffect` at
+  the bottom), or a rules flow. The replacement system finds the context to mark **by position**, never
+  by inferring that "a payment is executing". `step` checks the stack **first**, ahead of
+  `currentEffect`, which stays in place, suspended. Supersedes `suspendedEffects` + staging replacements
+  as a normal frame (2026-09-26).
+- **Once interrupted, the replacement system OWNS the operation.** It runs the substitutions, then the
+  original operation on whatever nothing withheld — including when every replacement was declined, in
+  which case it runs all of it. **The interrupted step never re-runs the operation.** On return it reads
+  its outcome and moves on. Rules flows obey the same rule: battle never redoes its K.O. Supersedes
+  "the phase machine re-entering `BATTLE_RESOLUTION`" (2026-09-27); with tail-position calls there is
+  nothing to re-enter.
+- **Staleness is the HOOK's job; operations ASSERT (ruled 2026-11-15).** Nothing but a replacement can
+  move a selected card between selection and application — staged effects wait for their window, and a
+  paused selection runs nothing between picks — and every replacement goes through the hook. So before
+  each re-run the hook drops pending subjects that are no longer where the operation needs them (the
+  case that needs it: X's protection costs *"trash Y"* while Y is also pending). An operation that then
+  receives a target outside its valid zones **throws** — a plain `Error`, since it is an engine
+  invariant, not a player's illegal move (`isValidSelection` already rejects a wrong-zone pick).
+  Supersedes 2026-09-26's "every consuming operation must skip members that have left the zone".
+
+### What a replacement is
+
+- **Every replacement is EXCLUSION + SUBSTITUTION.** Exclusion — the original operation does not apply
+  to this subject — is true of every replacement, including *"add it to your hand instead"*.
+  Substitution — what happens instead — is the replacement effect's **own steps**, run as ordinary
+  operations on its own `subjects`. The pending entry records only `withheld`, never what happened
+  instead. Refines the 2026-09-27 PLAN partition: substitution groups are no longer written into the
+  record; they execute as the replacement's steps.
+- **Signals stay honest for free.** A withheld K.O. emits nothing; the bounce that replaced it emits its
+  own signals. "Removed from the field" listeners see what actually happened.
+- **Partial interception (ruled 2026-11-15): un-withheld subjects still get the operation, and a payment
+  still FAILS.** A two-card cost with one withheld removes the other and leaves the cost unpaid —
+  consistent with "A REDIRECTED cost is NOT PAID" and "Interception is not partial payment".
+- **A replacement's subjects are staged like any effect's** — the card that would be K.O.'d, frozen at
+  staging. It never reads the pending entry for its targets; it writes `withheld` back, and that is the
+  only coupling.
+
+### Resolving a replacement frame
+
+- **Each chosen replacement re-runs the original operation; there is no frame-end rule.** After its
+  substitution, a replacement calls the original operation again on the subjects still pending. That
+  call hits the same hook, which recomputes: an unconsulted replacement that still covers something is
+  prompted, and the cycle repeats; if none applies, the operation goes through. The frame "closes" only
+  as that last case. Worked example — K.O. 4 (2 blue, 2 green), one protection per colour: the player
+  picks green → it resolves → the original re-runs on the 2 blue → the hook prompts blue → it resolves →
+  the original re-runs on 0 subjects → nothing applies, both are consulted, the frame pops, and the
+  interrupted effect resumes. Had blue been declined, the second re-run would K.O. the 2 blue.
+- **Dedup is frame membership.** On a re-run the hook skips any replacement whose
+  `(instanceId, effectId)` is already in the open frame for that pending operation — chosen or declined.
+  That alone stops a declined, non-`oncePerTurn` replacement from being re-offered forever; no
+  continuation flag is needed.
+- **The final re-run is usually EMPTY, and must be a no-op.** The last re-run of a fully protected
+  operation has zero subjects. `removeCardsFromField` already returns early on `[]`; every other
+  operation that gets a hook needs the same behaviour.
+- **Track every replacement offered on the frame** as `(instanceId, effectId)` — the `consulted` field
+  of 2026-09-27 — whether it was accepted or declined. Without it, a declined replacement that is not
+  `oncePerTurn` is re-offered forever. The same set gives "a replacement applies to an event once",
+  which closes replacement loops.
+- **Ordering:** the replacement's substitution runs first, and may stage normal effects (into
+  `stagingFrame`, as today) or push further replacements (which go first) → the original operation's
+  remainder → the interrupted effect or rules flow resumes. **Only replacements interrupt;** normal
+  effects always wait for their window.
+
+### Step state
+
+**REVERSES the 2026-11-07 rejection of an explicit step outcome.** That rejection rested on failure
+being computable as `applied < min` from the operation's returned `applied`. With operations staying
+atomic there is no `applied` to compute from, and a replacement's interruption leaves no other mark the
+stepper could read — so the outcome has to be recorded. `EffectContext` gains:
+
+```ts
+stepState:
+    | { phase: "SELECTING" }                // the target loop is open
+    | { phase: "APPLYING" }                 // targets fixed, the operation is running
+    | { phase: "AWAITING_REPLACEMENT" }     // the replacement system owns the operation
+    | { phase: "DONE"; outcome: "COMPLETED" | "INTERRUPTED" | "FAILED" | "DECLINED" }
+```
+
+- **One union, not separate targeting and status flags,** so impossible combinations ("choosing" +
+  "interrupted") cannot be written down, and the stepper never interprets pairs.
+- **Reset when `selected` is cleared**, at step completion.
+- **The stepper maps outcome → cursor and infers nothing from `decisionPoint`.** `AWAITING_REPLACEMENT`
+  is the second disjunct of `paused` that 2026-09-26 warned about, now explicit.
+- **Supersedes `selected`'s third position** (`{ picks, phase: "COLLECTING" | "CONFIRMED" }`,
+  2026-09-26). `selected` goes back to holding only the binding.
+- **The targeting half is needed regardless of replacements:** `CONFIRM_TARGETS` (stop early) has to
+  record "the player stopped", and today the target loop only ends when no candidate is valid.
+- **Choosing zero for "up to" is `COMPLETED` with an empty selection.** `DECLINED` belongs to the
+  optional-payment prompt (`RESPOND_TO_COST`) only.
+
+| handler | `AWAITING_REPLACEMENT` | `COMPLETED` | `INTERRUPTED` | `FAILED` | `DECLINED` |
+|---|---|---|---|---|---|
+| Requirement | — | condition true | — | condition false | — |
+| Payment | its operation was hooked | nothing withheld | something withheld → failure path | — | optional prompt refused |
+| Resolution | its operation was hooked | the operation ran | something withheld → **advance anyway** (resolution absorbs) | — | — |
+
+On a payment, `INTERRUPTED`, `FAILED` and `DECLINED` all clear the effect without reaching the first
+`ResolutionStep`, so none of them consumes a `oncePerTurn` use.
+
+### Simultaneous replacements (ruled 2026-11-15)
+
+Resolves the recomputation-vs-two-phase question raised earlier the same day.
+
+- **The player orders simultaneous replacements, through the existing effect-ordering system.** Three
+  apply → the controller picks one (the `RESOLVE_EFFECT_ORDER` / `CHOOSE_NEXT_EFFECT` pattern). Chosen
+  or passed, it joins `consulted` and is never offered again on this frame. Declining an optional one
+  happens inside it, through its own optional-cost prompt — the ordering prompt needs no pass action.
+- **A replaced event cannot be replaced again.** The substitution acts on a subject this frame already
+  withheld, so it runs **unhookable for that subject**: *"put it in hand instead of the trash"* cannot
+  then be caught by *"if removed from the field, place it at the bottom of the deck"*. While a
+  replacement is running, nothing can replace it.
+- **Only a NEW subject opens a new frame.** The cards a replacement pays with — *"trash 1 card from your
+  hand instead"* — were never in this frame, so their operation is hookable and pushes a new
+  pending entry. That is the only case the stack exists for.
+- **Recomputation narrows by construction.** Each re-run carries only the subjects still pending, so
+  every unconsulted replacement's coverage shrinks with it; one left covering nothing drops out.
+  *Whether* a card is withheld is then decided by which replacements cover it, and what order changes is
+  *which* substitution it gets — the player's choice, by design.
+- **One honest caveat: affordability is order-dependent.** Two replacements each costing *"trash 1 card
+  from your hand"* with one card in hand — whichever goes second cannot be paid, and its cards are not
+  withheld. Not an eligibility leak; the same thing happens across a physical table.
+- **No replacement joins a frame mid-execution (ruled 2026-11-15).** Once a frame's replacements are
+  executing, anything newly applicable queues on the NEXT frame — the same discipline as the normal
+  effect queue's staging frame. So the open frame can always be scanned to completion before the next
+  frame is pulled in and the pending-operation stack pops, and the 2026-09-26 order-independence and
+  mutual-protection guarantees hold.
+- **Frames and pending operations are PAIRED by stack position.** Each pending entry owns exactly one
+  replacement frame, and the pairing is what makes the membership check correct for nested events: a
+  replacement's own cost is a new pending entry with its own frame, so replacements for it are judged
+  against that frame, not against the one it interrupted. The coordination between the two stacks is
+  real work, and the place a bug here would hide.
 
 ## Invocation goes through `emit` like everything else (2026-11-07)
 
@@ -1279,6 +1468,9 @@ is at most 14 field cards and is negligible; it was not worth a second entry pat
 ---
 
 # Deferred workstream — the pre-operation stage (milestone 6b, do NOT do piecemeal)
+
+⚠️ **Replacement hooks narrowed 2026-11-15** to chosen mechanical operations, called in tail position;
+the sizing question below is answered there. See "Replacement protocol and step state".
 
 One function at the head of EVERY operation covering replacement/prevention hooks and continuous
 "cannot be X" checks. **Snapshot capture split out into 6a** and is no longer deferred — it is a pure

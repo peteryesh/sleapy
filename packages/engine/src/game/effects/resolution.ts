@@ -76,12 +76,9 @@ export function executeOperation(state: GameState, effectContext: EffectContext,
             break;
         }
         case "REST":
-            // differentiate the type of card being rested
-            // set state to the operation that rests cards
-            // base the cards to be rested on the target expression type
-            // read selected from the effect context if it was player choice
-            // grab from zones and target expression of selector target
-            // affect self card if self target
+            // get target list from resolveTargets
+            const targets = resolveTargets(state, effectContext, operation.target);
+            // pass the targets to the restCards verb
             break;
         case "ADD_TO_HAND":
         case "TRASH":

@@ -111,10 +111,10 @@ export type EffectOperation =
     | { type: "DRAW"; amount: AmountExpression }
     // Operations that are able to be used as a cost for effect
     | { type: "ADD_TO_HAND"; target?: TargetExpression; reveal?: boolean }
-    | { type: "REST"; target?: TargetExpression }
-    | { type: "TRASH"; target?: TargetExpression }
-    | { type: "KO"; target?: TargetExpression }
-    | { type: "RETURN_DON"; target?: TargetExpression }
+    | { type: "REST"; target: TargetExpression }
+    | { type: "TRASH"; target: TargetExpression }
+    | { type: "KO"; target: TargetExpression }
+    | { type: "RETURN_DON"; target: TargetExpression }
     | { type: "LIFE_TO_HAND"; amount: AmountExpression; lifePos: StackPosition }
     | { type: "LIFE_TRASH"; amount: AmountExpression; lifePos: StackPosition }
     | { type: "LIFE_FLIP"; amount: AmountExpression; lifePos: StackPosition; orientation: LifeOrientation }

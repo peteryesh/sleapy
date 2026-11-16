@@ -13,12 +13,17 @@ import {
     CONTROLLED_BY_SELF,
     cardsLimit,
     createTestState,
+    makeCharacterDef,
     makeCharacterInstance,
+    makeDonInstance,
     makeDrawStep,
     makeEffectContext,
     makeEffectDef,
+    makeLeaderInstance,
+    makeStageInstance,
     makeTargetingBoard,
     parkEffect,
+    placeCard,
     playerChoice,
     resetIds,
     selector,
@@ -28,7 +33,9 @@ import {
 } from "../helpers";
 import type { GameState } from "../../types/state";
 import type { CardInstance } from "../../types/card";
-import type { PlayerId } from "../../types/primitives";
+import type { PlayerId, Zone } from "../../types/primitives";
+import type { TargetExpression } from "../../types/expression";
+import { assertValidGameState } from "../invariants";
 
 // Phase 1.B — executeResolution + evalContextOf.
 //
@@ -98,6 +105,108 @@ describe("evalContextOf", () => {
         expect(evalContextOf(ctx).source).toBe("card-9");
     });
 });
+
+// --- REST fixtures -----------------------------------------------------------------
+//
+// makeTargetBoard builds only CHARACTER instances, so a card it placed in LEADER or
+// STAGE would carry the wrong class. REST has to reach every restable class, so it
+// builds its own board: real leader, stage and DON instances, checked against the
+// invariants before any test sees it.
+
+const REST_SOURCE = "REST-SOURCE";
+const REST_CHAR = "REST-CHAR";
+const REST_LEADER = "REST-LEADER";
+const REST_STAGE = "REST-STAGE";
+
+const REST_DEFINITIONS = {
+    [REST_SOURCE]: makeCharacterDef(REST_SOURCE),
+    [REST_CHAR]: makeCharacterDef(REST_CHAR),
+    [REST_LEADER]: makeCharacterDef(REST_LEADER, { class: "LEADER", life: 5 }),
+    [REST_STAGE]: makeCharacterDef(REST_STAGE, { class: "STAGE" }),
+};
+
+type RestableKind = "CHARACTER" | "LEADER" | "STAGE" | "DON";
+
+// `zone` overrides where the card is placed — only for putting a card somewhere REST
+// cannot reach (the off-field throw).
+type RestSpec = { kind: RestableKind; controller?: PlayerId; rested?: boolean; zone?: Zone };
+
+const RESTABLE_ZONE: Record<RestableKind, Zone> = {
+    CHARACTER: "CHARACTERS",
+    LEADER: "LEADER",
+    STAGE: "STAGE",
+    DON: "DON_ACTIVE",
+};
+
+function makeRestable(spec: RestSpec): CardInstance {
+    const controller = spec.controller ?? "p1";
+    const isRested = spec.rested ?? false;
+    switch (spec.kind) {
+        case "CHARACTER": return { ...makeCharacterInstance({ controller, cardId: REST_CHAR }), isRested };
+        case "LEADER": return { ...makeLeaderInstance({ controller, cardId: REST_LEADER }), isRested };
+        case "STAGE": return { ...makeStageInstance({ controller, cardId: REST_STAGE }), isRested };
+        // A rested DON is a DON in DON_RESTED — makeDonInstance derives the flag.
+        case "DON": return makeDonInstance({ controller, currentZone: isRested ? "DON_RESTED" : "DON_ACTIVE" });
+    }
+}
+
+// The source sits standing on p1's field, then each spec in order; `ids` follows the
+// spec order so a test names cards by position.
+function restBoard(specs: RestSpec[] = []): { state: GameState; source: string; ids: string[] } {
+    let state = createTestState(["p1", "p2"], {}, {}, REST_DEFINITIONS);
+    const source = makeCharacterInstance({ controller: "p1", cardId: REST_SOURCE });
+    state = placeCard(state, source, "CHARACTERS");
+
+    const ids: string[] = [];
+    for (const spec of specs) {
+        const instance = makeRestable(spec);
+        const zone = spec.zone ?? (spec.kind === "DON" && spec.rested ? "DON_RESTED" : RESTABLE_ZONE[spec.kind]);
+        state = placeCard(state, instance, zone);
+        ids.push(instance.instanceId);
+    }
+
+    assertValidGameState(state);
+    return { state, source: source.instanceId, ids };
+}
+
+// REST as executeOperation runs it, with the effect parked on the board's source.
+// executeOperation skips the target prompt, so a PLAYER_CHOICE_TARGET reads exactly
+// the `selected` injected here. The result is checked against the invariants: a DON
+// rest is a zone move, which is where a hand-rolled implementation breaks them.
+function runRest(
+    board: ReturnType<typeof restBoard>,
+    target: TargetExpression,
+    selected: string[] | null = null,
+): GameState {
+    const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected });
+    const next = executeOperation({ ...board.state, currentEffect: ctx }, ctx, { type: "REST", target });
+    assertValidGameState(next);
+    return next;
+}
+
+// What "rested" means depends on the card: a DON rests by MOVING to its controller's
+// donRested; every other card flips isRested and stays exactly where it was.
+function expectRested(before: GameState, after: GameState, id: string): void {
+    const card = after.instances[id];
+    if (card.class === "DON") {
+        expect(card.currentZone).toBe("DON_RESTED");
+        expect(after.playerZones[card.controller].donRested).toContain(id);
+        expect(after.playerZones[card.controller].donActive).not.toContain(id);
+    } else {
+        expect(card.isRested).toBe(true);
+        expect(card.currentZone).toBe(before.instances[id].currentZone);
+    }
+}
+
+function expectStanding(after: GameState, id: string): void {
+    const card = after.instances[id];
+    if (card.class === "DON") {
+        expect(card.currentZone).toBe("DON_ACTIVE");
+        expect(after.playerZones[card.controller].donActive).toContain(id);
+    } else {
+        expect(card.isRested).toBe(false);
+    }
+}
 
 describe("execute operations", () => {
     describe("DRAW", () => {
@@ -199,13 +308,132 @@ describe("execute operations", () => {
     });
 
     describe("REST", () => {
-        it.todo("rest characters, rests exactly its targets, leaving an untargeted card in the same zone active");
-        it.todo("rest don, rests exactly its targets, leaving an untargeted card in the same zone active");
-        it.todo("rest mix of zones including don, rests exactly its targets, leaving an untargeted card in the same zone active");
-        it.todo("an already-rested target stays rested");
-        it.todo("an empty target list is a no-op");
-        it.todo("emits with an EFFECT cause carrying the source instanceId");
-        it.todo("targets on both sides are rested turn player first");
+        // Zone by zone, so no restable zone can be missed, with a card from each player
+        // in it. A selector with no filter: the targets are simply "everything here",
+        // so the filter plays no part (that is targetExpression.test.ts's job).
+        it.each<[Zone, RestableKind]>([
+            ["CHARACTERS", "CHARACTER"],
+            ["LEADER", "LEADER"],
+            ["STAGE", "STAGE"],
+            ["DON_ACTIVE", "DON"],
+        ])("selector: rests every card in %s, on both sides", (zone, kind) => {
+            const board = restBoard([{ kind, controller: "p1" }, { kind, controller: "p2" }]);
+
+            const next = runRest(board, selector([zone]));
+
+            // The source is a character too, so CHARACTERS includes it.
+            const everythingThere = zone === "CHARACTERS" ? [board.source, ...board.ids] : board.ids;
+            for (const id of everythingThere) expectRested(board.state, next, id);
+        });
+
+        // The tests above rest EVERYTHING in a zone, so "rest the whole zone" passes
+        // them. This one fails it: REST must act on the selector's matches.
+        it("selector with filter: rests exactly its matches, leaving an unmatched card in the same zone standing", () => {
+            const board = restBoard([{ kind: "CHARACTER", controller: "p1" }, { kind: "CHARACTER", controller: "p2" }]);
+            const [mine, theirs] = board.ids;
+
+            const next = runRest(board, selector(["CHARACTERS"], CONTROLLED_BY_OPPONENT));
+
+            expectRested(board.state, next, theirs);
+            expectStanding(next, mine);
+            expectStanding(next, board.source);
+        });
+
+        it("choice: rests the selected characters, on both sides", () => {
+            const board = restBoard([{ kind: "CHARACTER", controller: "p1" }, { kind: "CHARACTER", controller: "p2" }]);
+            const [mine, theirs] = board.ids;
+
+            const next = runRest(board, playerChoice(["CHARACTERS"], [cardsLimit(2)]), [mine, theirs]);
+
+            expectRested(board.state, next, mine);
+            expectRested(board.state, next, theirs);
+        });
+
+        it("choice: rests exactly what is selected, leaving an unselected DON active", () => {
+            const board = restBoard([{ kind: "DON" }, { kind: "DON" }]);
+            const [chosen, unselected] = board.ids;
+
+            const next = runRest(board, playerChoice(["DON_ACTIVE"], [cardsLimit(1)]), [chosen]);
+
+            expectRested(board.state, next, chosen);
+            expectStanding(next, unselected);
+        });
+
+        // One call, every class. An implementation that decides the path once per CALL
+        // ("these are DON, move them all") passes every single-zone test and fails here.
+        it("choice: rests a character, leader, stage and DON in one call, leaving an unselected card standing", () => {
+            const board = restBoard([
+                { kind: "CHARACTER" },
+                { kind: "LEADER" },
+                { kind: "STAGE" },
+                { kind: "DON" },
+                { kind: "CHARACTER" },
+            ]);
+            const [character, leader, stage, don, unselected] = board.ids;
+            const target = playerChoice(["CHARACTERS", "LEADER", "STAGE", "DON_ACTIVE"], [cardsLimit(4)]);
+
+            const next = runRest(board, target, [character, leader, stage, don]);
+
+            for (const id of [character, leader, stage, don]) expectRested(board.state, next, id);
+            expectStanding(next, unselected);
+        });
+
+        // A DON rests by changing zones, and the zone belongs to the DON's controller —
+        // not to the player whose effect rested it.
+        it("an opponent's DON lands in the opponent's donRested, not the effect controller's", () => {
+            const board = restBoard([{ kind: "DON", controller: "p2" }]);
+            const [theirDon] = board.ids;
+
+            const next = runRest(board, playerChoice(["DON_ACTIVE"], [cardsLimit(1)]), [theirDon]);
+
+            expect(next.playerZones["p2"].donRested).toEqual([theirDon]);
+            expect(next.playerZones["p1"].donRested).toEqual([]);
+        });
+
+        // The compound case — "rest them and give them -2000" may legally select a
+        // rested card for the power change alone — hands REST cards that are already
+        // rested. Not an error: it stays rested and the rest of the batch resolves.
+        it("an already-rested target stays rested, and the rest of the batch is still rested", () => {
+            const board = restBoard([{ kind: "CHARACTER", rested: true }, { kind: "CHARACTER" }]);
+            const [alreadyRested, standing] = board.ids;
+
+            const next = runRest(board, playerChoice(["CHARACTERS"], [cardsLimit(2)]), [alreadyRested, standing]);
+
+            expectRested(board.state, next, alreadyRested);
+            expectRested(board.state, next, standing);
+        });
+
+        it("self target: rests the source card, leaving another card standing", () => {
+            const board = restBoard([{ kind: "CHARACTER" }]);
+            const [other] = board.ids;
+
+            const next = runRest(board, selfTarget());
+
+            expectRested(board.state, next, board.source);
+            expectStanding(next, other);
+        });
+
+        // "Up to" with nothing chosen, in both shapes: null (no selection ever opened)
+        // and [] (opened and closed empty). The executeOperation prompt test below
+        // depends on the null case being a no-op.
+        it.each<[string[] | null]>([[null], [[]]])("choice with nothing selected (%j) changes nothing", (selected) => {
+            const board = restBoard([{ kind: "CHARACTER" }, { kind: "DON" }]);
+
+            const next = runRest(board, playerChoice(["CHARACTERS", "DON_ACTIVE"], [cardsLimit(2)]), selected);
+
+            expect(next.instances).toEqual(board.state.instances);
+            expect(next.playerZones).toEqual(board.state.playerZones);
+        });
+
+        // Ruled 2026-11-15: operations ASSERT. Only a replacement can move a selected
+        // card before application, and the hook filters those out, so a target off the
+        // field here is an engine bug — it must throw, never be skipped quietly.
+        it("throws when a selected target is not on the field", () => {
+            const board = restBoard([{ kind: "CHARACTER", zone: "TRASH" }]);
+            const [inTrash] = board.ids;
+
+            expect(() => runRest(board, playerChoice(["CHARACTERS"], [cardsLimit(1)]), [inTrash])).toThrow();
+        });
     });
 
     describe("TRASH", () => {
