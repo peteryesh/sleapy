@@ -50,7 +50,7 @@ function listenerDef(): Record<string, CardDef> {
                 activations: [{
                     signal: "CARDS_SENT_TO_TRASH",
                     activeZone: ["CHARACTERS"],
-                    subjectMatch: { kind: "ANY_OF", filter: { kind: "CONTROLLER", controller: "SELF" } },
+                    subjectMatch: { kind: "ANY_OF", filter: { kind: "CONTROLLER", side: "SELF" } },
                     causeKind: ["EFFECT"],
                     source: { kind: "TYPE", cardType: "Navy" },
                     fromZone: ["HAND"],

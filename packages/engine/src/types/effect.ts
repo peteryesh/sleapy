@@ -18,12 +18,12 @@ export type EffectContext = {
     condition?: Condition;
     steps: EffectStep[];
     oncePerTurn: boolean;
-    playerId: PlayerId;
+    controller: PlayerId;
     effectId: EffectId;
-    instanceId: CardInstanceId;
+    sourceId: CardInstanceId;
     subjects: CardSnapshot[];
     cursor: number;
-    selected: CardSnapshot[] | null; // for steps that require player selection, store the selected cards here
+    targets: CardSnapshot[] | null; // the resolved targets of the current step, snapshotted before its operation; null when no step has resolved targets
     locals: Record<string, CardSnapshot[]>;
 }
 

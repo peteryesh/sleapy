@@ -131,8 +131,8 @@ describe("donRest", () => {
 
 describe("donSetActive", () => {
     it("set multiple don as active", () => {
-        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
-        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
+        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
+        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
         state = createTestState(["p1", "p2"], { [d1.instanceId]: d1, [d2.instanceId]: d2 }, {
             p1: { donRested: [d1.instanceId, d2.instanceId] },
         });
@@ -147,7 +147,7 @@ describe("donSetActive", () => {
         assertValidGameState(next);
     });
     it("set more don as active than rested", () => {
-        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
+        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
         state = createTestState(["p1", "p2"], { [d1.instanceId]: d1 }, {
             p1: { donRested: [d1.instanceId] },
         });
@@ -183,8 +183,8 @@ describe("donAttach", () => {
     });
     it("attach multiple rested don to a character", () => {
         const char = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
-        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
+        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
+        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
         state = createTestState(["p1", "p2"], {
             [char.instanceId]: char,
             [d1.instanceId]: d1,
@@ -250,8 +250,8 @@ describe("donReturn", () => {
         assertValidGameState(next);
     });
     it("return a rested don to the don deck", () => {
-        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
-        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
+        const d1 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
+        const d2 = { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
         state = createTestState(["p1", "p2"], { [d1.instanceId]: d1, [d2.instanceId]: d2 }, {
             p1: { donRested: [d1.instanceId, d2.instanceId] },
         });
@@ -298,7 +298,7 @@ describe("donRefresh", () => {
         const dAttached2 = { ...makeDonInstance({ controller: "p1" }), currentZone: null as null, attachedTo: char1.instanceId };
         const dAttached3 = { ...makeDonInstance({ controller: "p1" }), currentZone: null as null, attachedTo: char2.instanceId };
         const dActive =    { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_ACTIVE" as const };
-        const dRested =    { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, isRested: true };
+        const dRested =    { ...makeDonInstance({ controller: "p1" }), currentZone: "DON_RESTED" as const, rested: true };
         const char1WithDon = { ...char1, attachedDon: [dAttached1.instanceId, dAttached2.instanceId] } as typeof char1 & { attachedDon: string[] };
         const char2WithDon = { ...char2, attachedDon: [dAttached3.instanceId] } as typeof char2 & { attachedDon: string[] };
         state = createTestState(["p1", "p2"], {

@@ -113,7 +113,7 @@ function playCharacter(state: GameState, playerId: PlayerId, instanceId: CardIns
     if (character.class !== "CHARACTER") throw new InvalidActionError(`${instanceId} is not a character instance`);
     if (!originZone) throw new InvalidActionError(`${instanceId} does not have a current zone`);
     if (characterZone.length >= CHARACTERS_MAX) {
-        return setDecisionPoint(state, { type: "DISPLACE_CARD", player: playerId, playedCardId: instanceId });    
+        return setDecisionPoint(state, { type: "DISPLACE_CARD", player: playerId, playedInstanceId: instanceId });    
     }
     // Captured in HAND, before the move. On-Play effects are unaffected: the
     // activeZone gate reads the listener's LIVE zone (CHARACTERS by emit time), not
@@ -130,15 +130,15 @@ function playStage(state: GameState, playerId: PlayerId, instanceId: CardInstanc
     if (!originZone) throw new InvalidActionError(`${instanceId} does not have a current zone`);
     if (stage.class !== "STAGE") throw new InvalidActionError(`${instanceId} is not a stage instance`);
     if (stageZone.length >= STAGE_MAX) {
-        return setDecisionPoint(state, { type: "DISPLACE_CARD", player: playerId, playedCardId: instanceId });
+        return setDecisionPoint(state, { type: "DISPLACE_CARD", player: playerId, playedInstanceId: instanceId });
     }
     const subject = captureSnapshot(state, instanceId);
     state = moveCard(state, instanceId, "STAGE", "TOP");
     return emit(state, { type: "STAGE_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: signalCause });
 }
 
-export function displaceCard(state: GameState, playerId: PlayerId, playedCardId: CardInstanceId, replacedId: CardInstanceId): GameState {
-    const playedCard = getCardInstance(state, playedCardId);
+export function displaceCard(state: GameState, playerId: PlayerId, playedInstanceId: CardInstanceId, replacedId: CardInstanceId): GameState {
+    const playedCard = getCardInstance(state, playedInstanceId);
     const replacedCard = getCardInstance(state, replacedId);
     if (!playedCard) throw new InvalidActionError(`No card instance found`);
     if (!replacedCard) throw new InvalidActionError(`No card instance found`);
@@ -156,10 +156,10 @@ export function displaceCard(state: GameState, playerId: PlayerId, playedCardId:
     state = _removeCardFromField(state, playerId, replacedId, "DISPLACE", "TOP", { kind: "RULE" });
 
     const originZone = playedCard.currentZone;
-    if (!originZone) throw new InvalidActionError(`${playedCardId} does not have a current zone`);
-    const subject = captureSnapshot(state, playedCardId);
-    state = removeFromZone(state, playedCardId);
-    state = insertCardAtZoneIndex(state, playedCardId, playZoneName, replaceIndex);
+    if (!originZone) throw new InvalidActionError(`${playedInstanceId} does not have a current zone`);
+    const subject = captureSnapshot(state, playedInstanceId);
+    state = removeFromZone(state, playedInstanceId);
+    state = insertCardAtZoneIndex(state, playedInstanceId, playZoneName, replaceIndex);
 
     if (playZoneName === "CHARACTERS") {
         state = emit(state, { type: "CHARACTER_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: { kind: "PLAYER" } });

@@ -36,7 +36,7 @@ function stageListeners(state: GameState, signal: GameSignal): GameState {
         if (cardDef.effectDefs === null || cardDef.effectDefs === undefined) {
             continue;
         }
-        const ctx: EvalContext = { self: card.controller, source: instanceId };
+        const ctx: EvalContext = { controller: card.controller, sourceId: instanceId };
         for (const effectId of Object.keys(cardDef.effectDefs)) {
             const effectDef = cardDef.effectDefs[effectId];
             const matched = effectDef.activations.filter(activation => matchesActivation(state, ctx, signal, activation));

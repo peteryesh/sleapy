@@ -77,7 +77,7 @@ function boardMidEffect(
 
     const state: GameState = {
         ...base,
-        currentEffect: makeEffectContext({ playerId, instanceId: source.instanceId, steps }),
+        currentEffect: makeEffectContext({ controller: playerId, sourceId: source.instanceId, steps }),
     };
     return { state, source };
 }
@@ -166,7 +166,7 @@ describe("advanceEffect", () => {
             kind: "REQUIREMENT",
             requirement: {
                 kind: "COMPARE", op: ">=",
-                left: { kind: "COUNT", zones: ["HAND"], filter: { kind: "CONTROLLER", controller: "SELF" } },
+                left: { kind: "COUNT", zones: ["HAND"], filter: { kind: "CONTROLLER", side: "SELF" } },
                 right: { kind: "LITERAL", value: 1 },
             },
         }]);
@@ -178,7 +178,7 @@ describe("advanceEffect", () => {
         const { state } = boardMidEffect([{
             kind: "PAYMENT",
             optional: false,
-            cost: { kind: "REST" },
+            operation: { type: "REST", target: { kind: "SELF_TARGET" } },
         }]);
 
         expect(() => advanceEffect(state)).toThrow();
@@ -240,9 +240,9 @@ describe("conductor delegation", () => {
 
         const state: GameState = {
             ...base,
-            currentEffect: makeEffectContext({ playerId: "p1", instanceId: source.instanceId, steps: [makeDrawStep(1)] }),
+            currentEffect: makeEffectContext({ controller: "p1", sourceId: source.instanceId, steps: [makeDrawStep(1)] }),
             stagingFrame: {
-                p1: [makeEffectContext({ playerId: "p1", effectId: "e1", instanceId: listener.instanceId, steps: [] })],
+                p1: [makeEffectContext({ controller: "p1", effectId: "e1", sourceId: listener.instanceId, steps: [] })],
                 p2: [],
             },
         };

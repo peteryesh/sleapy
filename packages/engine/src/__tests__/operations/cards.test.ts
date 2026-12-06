@@ -174,8 +174,8 @@ describe("playCard: character", () => {
         expect(next.playerZones["p1"].hand).toContain(played.instanceId);
         // decisionPoint is set to type "DISPLACE_CARD"
         expect(next.decisionPoint?.type).toBe("DISPLACE_CARD");
-        // decisionPoint has playedCardId set to the played character
-        expect(next.decisionPoint?.type === "DISPLACE_CARD" && next.decisionPoint.playedCardId).toBe(played.instanceId);
+        // decisionPoint has playedInstanceId set to the played character
+        expect(next.decisionPoint?.type === "DISPLACE_CARD" && next.decisionPoint.playedInstanceId).toBe(played.instanceId);
     });
 });
 
@@ -210,8 +210,8 @@ describe("playCard: stage", () => {
         expect(next.playerZones["p1"].hand).toContain(played.instanceId);
         // decisionPoint is set to type "DISPLACE_CARD"
         expect(next.decisionPoint?.type).toBe("DISPLACE_CARD");
-        // decisionPoint has playedCardId set to the played stage
-        expect(next.decisionPoint?.type === "DISPLACE_CARD" && next.decisionPoint.playedCardId).toBe(played.instanceId);
+        // decisionPoint has playedInstanceId set to the played stage
+        expect(next.decisionPoint?.type === "DISPLACE_CARD" && next.decisionPoint.playedInstanceId).toBe(played.instanceId);
     });
 });
 

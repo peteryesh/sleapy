@@ -12,12 +12,12 @@ import {
     applyPlayCounter,
     applyCompleteBattle,
     applyNextPhase,
-    applyTriggerActivation,
-    applyDisplaceCardOnField,
-    applyChooseNextEffect,
-    applyChooseTarget
+    applyActivateTrigger,
+    applySelectDisplaceOnField,
+    applySelectNextEffect,
+    applySelectTarget
 } from './game/actions/main';
-import { applyChooseFirstPlayer, applyKeepHand, applyMulligan } from './game/actions/start';
+import { applySelectFirstPlayer, applyKeepHand, applyMulligan } from './game/actions/start';
 import { removeDecisionPoint } from './game/mechanics';
 import { advance } from './conductor';
 
@@ -36,8 +36,8 @@ export function reducer(state: GameState, action: GameAction): GameState {
     });
 
     switch (action.type) {
-        case 'CHOOSE_FIRST_PLAYER':
-            state = applyChooseFirstPlayer(state, action);
+        case 'SELECT_FIRST_PLAYER':
+            state = applySelectFirstPlayer(state, action);
             break;
         case 'KEEP_HAND':
             state = applyKeepHand(state, action);
@@ -48,8 +48,14 @@ export function reducer(state: GameState, action: GameAction): GameState {
         case 'PLAY_CARD':
             state = applyPlayCard(state, action);
             break;
-        case 'DISPLACE_ON_FIELD':
-            state = applyDisplaceCardOnField(state, action);
+        case 'SELECT_DISPLACE_ON_FIELD':
+            state = applySelectDisplaceOnField(state, action);
+            break;
+        case 'SELECT_NEXT_EFFECT':
+            state = applySelectNextEffect(state, action);
+            break;
+        case 'SELECT_TARGET':
+            state = applySelectTarget(state, action);
             break;
         case 'ATTACH_DON':
             state = applyAttachDon(state, action);
@@ -67,7 +73,7 @@ export function reducer(state: GameState, action: GameAction): GameState {
             state = applyCompleteBattle(state, action);
             break;
         case 'ACTIVATE_TRIGGER':
-            state = applyTriggerActivation(state, action);
+            state = applyActivateTrigger(state, action);
             break;
         case 'ACTIVATE_EFFECT':
             state = applyActivateEffect(state, action);
@@ -75,11 +81,11 @@ export function reducer(state: GameState, action: GameAction): GameState {
         case 'NEXT_PHASE':
             state = applyNextPhase(state, action);
             break;
-        case 'CHOOSE_NEXT_EFFECT':
-            state = applyChooseNextEffect(state, action);
+        case 'SELECT_NEXT_EFFECT':
+            state = applySelectNextEffect(state, action);
             break;
-        case 'CHOOSE_TARGET':
-            state = applyChooseTarget(state, action);
+        case 'SELECT_TARGET':
+            state = applySelectTarget(state, action);
             break;
         case 'SUBMIT_REORDER':
             throw new InvalidActionError(`${action.type} is not yet implemented`);

@@ -9,7 +9,7 @@ export function isValidSelection(state: GameState, evalContext: EvalContext, exp
     if (state.currentEffect === null || state.currentEffect === undefined) {
         throw new Error(`No current effect found on the state`);
     }
-    if (state.currentEffect.selected !== null && state.currentEffect.selected.includes(targetId)) {
+    if (state.currentEffect.targets !== null && state.currentEffect.targets.some(target => target.instanceId === targetId)) {
         return false;
     }
     const targetSnapshot = captureSnapshot(state, targetId);
@@ -73,7 +73,7 @@ export function getStatFromLimitWeight(target: CardSnapshot, weight: CardStatTyp
     return targetWeightValue;
 }
 
-export function decrementCapacity(state: GameState, targetId: CardInstanceId, limit: TargetLimit): TargetLimit {
+export function decrementCapacity(state: GameState, target: CardSnapshot, limit: TargetLimit): TargetLimit {
     if (limit.capacity.kind !== "LITERAL") {
         throw Error(`Only literals allowed on effect target defintions for now`);
     }
@@ -82,7 +82,7 @@ export function decrementCapacity(state: GameState, targetId: CardInstanceId, li
             limit.capacity.value -= 1;
             break;
         case "WEIGHTED":
-            const weightedValue = getStatFromLimitWeight(captureSnapshot(state, targetId), limit.weight);
+            const weightedValue = getStatFromLimitWeight(target, limit.weight);
             limit.capacity.value -= weightedValue;
             break;
         default:

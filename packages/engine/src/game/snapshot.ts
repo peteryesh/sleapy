@@ -32,7 +32,7 @@ export function captureSnapshot(state: GameState, instanceId: CardInstanceId): C
             controller: card.controller,
             // null while attached to a card, which is a real state, not an error.
             zoneAtCapture: card.currentZone,
-            isRested: card.isRested,
+            rested: card.rested,
             flipped: null,
             attachedDon: [],
             power: null,
@@ -65,7 +65,7 @@ export function captureSnapshot(state: GameState, instanceId: CardInstanceId): C
         class: card.class,
         controller: card.controller,
         zoneAtCapture: card.currentZone,
-        isRested: card.isRested,
+        rested: card.rested,
         flipped: "flipped" in card ? card.flipped : null,
         // Copied, not aliased — a snapshot that shares an array with live state is
         // not a snapshot.

@@ -184,7 +184,7 @@ Game State
         - Split into 3 zones: don deck, don rested, don active
         - Resting for all other cards are done explicitly on the card instance
         - Don are rested and set active based on their location, as well as on the card instance
-        - isRested is tracked on DON but is entirely unused
+        - rested is tracked on DON but is entirely unused
 
 Game Flow (deprecated)
 - Triggers take place before effects

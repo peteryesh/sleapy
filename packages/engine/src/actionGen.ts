@@ -21,9 +21,9 @@ export function getLegalActions(state: GameState, requestingPlayer: PlayerId): G
     return candidates.filter(a => validate(state, a) === null);
 }
 
-const genFirstPlayer: ActionGenerator = (state, dp, out) => {
+const genSelectFirstPlayer: ActionGenerator = (state, dp, out) => {
     out.push(...state.turnOrder.map(choice => ({
-        type: "CHOOSE_FIRST_PLAYER" as const,
+        type: "SELECT_FIRST_PLAYER" as const,
         playerId: dp.player,
         choice,
     })));
@@ -46,13 +46,13 @@ const genPlayCard: ActionGenerator = (state, dp, out) => {
 const genAttachDon: ActionGenerator = (state, dp, out) => {
     const zones = state.playerZones[dp.player];
     if (zones.donActive.length === 0) return;
-    const targets = [...zones.characters, ...zones.leader];
-    for (const targetId of targets) {
+    const destinations = [...zones.characters, ...zones.leader];
+    for (const destinationId of destinations) {
         for (let i = 0; i < zones.donActive.length; i++) {
             out.push({
                 type: "ATTACH_DON",
                 playerId: dp.player,
-                targetId,
+                destinationId,
                 count: i + 1
             });
         }
@@ -104,33 +104,33 @@ const genActivateEffect: ActionGenerator = (state, dp, out) => {
 // Two entries can look identical (same card, same effect, staged off two signals) and
 // still resolve differently, because they carry different subjects. `index` is what
 // makes the second one reachable.
-const genChooseNextEffect: ActionGenerator = (state, dp, out) => {
+const genSelectNextEffect: ActionGenerator = (state, dp, out) => {
     const frame = state.effectQueue[0]?.[dp.player] ?? [];
     frame.forEach((effect, index) => {
         out.push({
-            type: "CHOOSE_NEXT_EFFECT",
+            type: "SELECT_NEXT_EFFECT",
             playerId: dp.player,
             index,
-            instanceId: effect.instanceId,
+            instanceId: effect.sourceId,
             effectId: effect.effectId,
         });
     });
 }
 
-const genChooseTargets: ActionGenerator = (state, dp, out) => {
-    // find valid targets
+const genSelectTarget: ActionGenerator = (state, dp, out) => {
+    // offer every candidate the expression matches
     if (dp.type !== "EFFECT_TARGET") return;
-    const targets = evalTargetExpression(state, evalContextOf(state.currentEffect!), dp.constraint);
-    for (const targetId of targets) {
+    const candidates = evalTargetExpression(state, evalContextOf(state.currentEffect!), dp.constraint);
+    for (const candidate of candidates) {
         out.push({
-            type: "CHOOSE_TARGET",
+            type: "SELECT_TARGET",
             playerId: dp.player,
-            instanceId: targetId
+            instanceId: candidate.instanceId
         });
     }
 }
 
-const genTriggerActivation: ActionGenerator = (state, dp, out) => {
+const genActivateTrigger: ActionGenerator = (state, dp, out) => {
     // check for trigger, option activate trigger
     // option no trigger
     if (state.playerZones[dp.player].trigger.length === 0) return;
@@ -141,21 +141,21 @@ const genTriggerActivation: ActionGenerator = (state, dp, out) => {
 // We don't have the played card context, rely on the playCard operation to set the played card id in the decision point
 // All possible replacements are generated because of lack of card context
 // The displacement apply function should read the decision point context, then combine with the action to know which card to displace
-const genChooseDisplaceCard: ActionGenerator = (state, dp, out) => {
+const genSelectDisplaceOnField: ActionGenerator = (state, dp, out) => {
     const charZone = getZoneArray(state, dp.player, "CHARACTERS");
     const stageZone = getZoneArray(state, dp.player, "STAGE");
     if (charZone.length >= CHARACTERS_MAX) {
         // generate all characters as replacements
         for (const charId of charZone) {
-            out.push({ type: "DISPLACE_ON_FIELD", playerId: dp.player, displacedId: charId });
+            out.push({ type: "SELECT_DISPLACE_ON_FIELD", playerId: dp.player, displacedId: charId });
         }
     }
     if (stageZone.length >= STAGE_MAX) {
-        out.push({ type: "DISPLACE_ON_FIELD", playerId: dp.player, displacedId: stageZone[0] });
+        out.push({ type: "SELECT_DISPLACE_ON_FIELD", playerId: dp.player, displacedId: stageZone[0] });
     }
 }
 
-const genChooseReorder: ActionGenerator = (state, dp, out) => {
+const genSubmitReorder: ActionGenerator = (state, dp, out) => {
     out.push({
         type: "SUBMIT_REORDER",
         playerId: dp.player,
@@ -164,15 +164,15 @@ const genChooseReorder: ActionGenerator = (state, dp, out) => {
 }
 
 const actionGeneratorRouter: Record<DecisionPoint['type'], ActionGenerator[]> = {
-    SELECT_FIRST_PLAYER: [genFirstPlayer],
+    SELECT_FIRST_PLAYER: [genSelectFirstPlayer],
     MULLIGAN: [genMulligan],
     START_TURN: [genNextPhase],
     MAIN_ACTION: [genPlayCard, genAttachDon, genActivateEffect, genDeclareAttack, genNextPhase],
-    DISPLACE_CARD: [genChooseDisplaceCard],
+    DISPLACE_CARD: [genSelectDisplaceOnField],
     BLOCKER_SELECTION: [genDeclareBlocker, genNextPhase],
     COUNTER_STEP: [genPlayCounter, genCompleteBattle],
-    TRIGGER: [genTriggerActivation],
-    REORDER: [genChooseReorder],
-    RESOLVE_EFFECT_ORDER: [genChooseNextEffect],
-    EFFECT_TARGET: [genChooseTargets],
+    TRIGGER: [genActivateTrigger],
+    REORDER: [genSubmitReorder],
+    RESOLVE_EFFECT_ORDER: [genSelectNextEffect],
+    EFFECT_TARGET: [genSelectTarget],
 };

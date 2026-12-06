@@ -27,7 +27,7 @@ import { createTestState, makeCharacterInstance, resetIds } from "../helpers";
 const SELF: PlayerId = "p1";
 const OPP: PlayerId = "p2";
 
-const evalContext: EvalContext = { self: SELF, source: "source" };
+const evalContext: EvalContext = { controller: SELF, sourceId: "source" };
 
 let state: GameState;
 
@@ -57,10 +57,10 @@ const lit = (value: number): AmountExpression => ({ kind: "LITERAL", value });
 // Characters controlled by one side. The CONTROLLER filter is the scoping ZONE_SIZE
 // lacked — it could only count a zone across both players.
 const myChars: AmountExpression = {
-    kind: "COUNT", zones: ["CHARACTERS"], filter: { kind: "CONTROLLER", controller: "SELF" },
+    kind: "COUNT", zones: ["CHARACTERS"], filter: { kind: "CONTROLLER", side: "SELF" },
 };
 const theirChars: AmountExpression = {
-    kind: "COUNT", zones: ["CHARACTERS"], filter: { kind: "CONTROLLER", controller: "OPPONENT" },
+    kind: "COUNT", zones: ["CHARACTERS"], filter: { kind: "CONTROLLER", side: "OPPONENT" },
 };
 
 const TRUE: Condition = { kind: "COMPARE", op: "==", left: lit(1), right: lit(1) };
@@ -171,7 +171,7 @@ describe("combinators", () => {
 describe("reach is inherited from AmountExpression, not defined here", () => {
     const snap = (instanceId: CardInstanceId): CardSnapshot => ({
         instanceId, cardId: "c", class: "CHARACTER", controller: SELF,
-        zoneAtCapture: "TRASH", isRested: false, flipped: false, attachedDon: [],
+        zoneAtCapture: "TRASH", rested: false, flipped: false, attachedDon: [],
         power: null, basePower: null, cost: null, baseCost: null, counter: null, baseCounter: null,
     });
 

@@ -31,7 +31,7 @@ import {
 // runs it to its first decision point, and every pick is an action taken FROM
 // getLegalActions and applied through the reducer — the same path a client takes.
 // Assertions read what the player is offered and what the board did, not the
-// cursor: the one exception is the labelled test that reads `selected` directly.
+// cursor: the one exception is the labelled test that reads `targets` directly.
 //
 // BLOCKED ON REST. The targeted step's operation is REST, the one targeted operation
 // that does not throw once selection ends — but it is still a no-op. Tests that need
@@ -60,7 +60,7 @@ function offeredTargets(state: GameState): CardInstanceId[] {
     const player = state.decisionPoint?.player;
     if (!player) return [];
     return sortedIds(
-        getLegalActions(state, player).flatMap(a => (a.type === "CHOOSE_TARGET" ? [a.instanceId] : [])),
+        getLegalActions(state, player).flatMap(a => (a.type === "SELECT_TARGET" ? [a.instanceId] : [])),
     );
 }
 
@@ -73,7 +73,7 @@ function choose(state: GameState, instanceId: CardInstanceId): GameState {
     if (!offeredTargets(state).includes(instanceId)) {
         throw new Error(`${instanceId} is not offered — offered: ${offeredTargets(state).join(", ")}`);
     }
-    return reducer(state, { type: "CHOOSE_TARGET", playerId: player, instanceId });
+    return reducer(state, { type: "SELECT_TARGET", playerId: player, instanceId });
 }
 
 // Referenced so the imports stay live until the todos below are written.
@@ -91,7 +91,7 @@ describe("isValidSelection", () => {
     it.todo("rejects any card once CARDS capacity is 0");
     it.todo("accepts a card whose weight is within a WEIGHTED limit");
     it.todo("rejects a card whose weight exceeds a WEIGHTED limit");
-    it.todo("rejects a card already in selected on the effect context");
+    it.todo("rejects a card already in targets on the effect context");
 });
 
 describe("decision point", () => {
@@ -113,12 +113,12 @@ describe("prompt loop through the reducer", () => {
 
 describe("operation receives the selection", () => {
     // Blocked on REST — see the file header.
-    it.todo("selected is present when the operation runs");
+    it.todo("targets are present when the operation runs");
     it.todo("the operation is applied to every selected card and nothing else");
-    it.todo("selected includes cards from both sides, applies to all");
-    // The one test that reads `selected` directly, pinning that it is cleared at the
+    it.todo("targets include cards from both sides, applies to all");
+    // The one test that reads `targets` directly, pinning that it is cleared at the
     // end of the step.
-    it.todo("selected is cleared after the step ends");
+    it.todo("targets are cleared after the step ends");
 });
 
 describe("derived capacity (decrementCapacity)", () => {

@@ -3,7 +3,7 @@ import { CardInstanceId, PlayerId } from "./primitives";
 
 export type GameAction =
     // Setup
-    | { type: "CHOOSE_FIRST_PLAYER"; playerId: PlayerId; choice: PlayerId}
+    | { type: "SELECT_FIRST_PLAYER"; playerId: PlayerId; choice: PlayerId}
     | { type: "KEEP_HAND"; playerId: PlayerId }
     | { type: "MULLIGAN"; playerId: PlayerId }
 
@@ -12,8 +12,8 @@ export type GameAction =
 
     // Main Phase
     | { type: "PLAY_CARD"; playerId: PlayerId; instanceId: CardInstanceId; }
-    | { type: "DISPLACE_ON_FIELD"; playerId: PlayerId; displacedId: CardInstanceId }
-    | { type: "ATTACH_DON"; playerId: PlayerId; targetId: CardInstanceId; count: number }
+    | { type: "SELECT_DISPLACE_ON_FIELD"; playerId: PlayerId; displacedId: CardInstanceId }
+    | { type: "ATTACH_DON"; playerId: PlayerId; destinationId: CardInstanceId; count: number }
     | { type: "ACTIVATE_EFFECT"; playerId: PlayerId; instanceId: CardInstanceId; effectId: EffectId }
     // Combat
     | { type: "DECLARE_ATTACK"; playerId: PlayerId; attackerId: CardInstanceId; defenderId: CardInstanceId }
@@ -33,5 +33,5 @@ export type GameAction =
     //
     // The ids are kept alongside it deliberately: they make a stale index a loud
     // rejection instead of a silent wrong pick.
-    | { type: "CHOOSE_NEXT_EFFECT"; playerId: PlayerId; index: number; instanceId: CardInstanceId; effectId: EffectId }
-    | { type: "CHOOSE_TARGET"; playerId: PlayerId; instanceId: CardInstanceId }
+    | { type: "SELECT_NEXT_EFFECT"; playerId: PlayerId; index: number; instanceId: CardInstanceId; effectId: EffectId }
+    | { type: "SELECT_TARGET"; playerId: PlayerId; instanceId: CardInstanceId }

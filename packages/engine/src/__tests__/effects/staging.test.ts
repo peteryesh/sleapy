@@ -100,9 +100,9 @@ describe("staging gates", () => {
         // because the context also carries the def's steps.
         expect(next.stagingFrame["p1"]).toHaveLength(1);
         expect(next.stagingFrame["p1"][0]).toMatchObject({
-            playerId: "p1",
+            controller: "p1",
             effectId: EFFECT_ID,
-            instanceId: listener.instanceId,
+            sourceId: listener.instanceId,
             cursor: 0,
         });
     });
@@ -121,7 +121,7 @@ describe("staging gates", () => {
         // theirs staged for its own controller; mine did not stage at all
         expect(next.stagingFrame["p1"]).toEqual([]);
         expect(next.stagingFrame["p2"]).toHaveLength(1);
-        expect(next.stagingFrame["p2"][0].instanceId).toBe(theirs.instanceId);
+        expect(next.stagingFrame["p2"][0].sourceId).toBe(theirs.instanceId);
         expect(mine.instanceId).not.toBe(theirs.instanceId);
     });
 
@@ -140,7 +140,7 @@ describe("staging gates", () => {
         const withPlayed = placeCard(state, played, "CHARACTERS", "p1");
         const next = emit(withPlayed, playedSignal(withPlayed, played.instanceId, "p1"));
 
-        expect(next.stagingFrame["p1"].map(ref => ref.instanceId)).not.toContain(inDeck.instanceId);
+        expect(next.stagingFrame["p1"].map(ref => ref.sourceId)).not.toContain(inDeck.instanceId);
     });
 
     // The real activeZone test. A broad subject ("when you play a character") is
@@ -159,7 +159,7 @@ describe("staging gates", () => {
                             filter: {
                                 kind: "AND",
                                 filters: [
-                                    { kind: "CONTROLLER", controller: "SELF" },
+                                    { kind: "CONTROLLER", side: "SELF" },
                                     { kind: "CLASS", cardClass: "CHARACTER" },
                                 ],
                             },
@@ -175,7 +175,7 @@ describe("staging gates", () => {
         const withPlayed = placeCard(state, played, "CHARACTERS", "p1");
         const next = emit(withPlayed, playedSignal(withPlayed, played.instanceId, "p1"));
 
-        expect(next.stagingFrame["p1"].map(ref => ref.instanceId)).not.toContain(listener.instanceId);
+        expect(next.stagingFrame["p1"].map(ref => ref.sourceId)).not.toContain(listener.instanceId);
     });
 
     it("does not stage when no activation entry matches the signal type", () => {
@@ -413,7 +413,7 @@ describe("SubjectMatch quantifiers", () => {
 
     it("ALL_OF stages when every subject matches", () => {
         const { state, mine } = boardWithTrashListener({
-            kind: "ALL_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ALL_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
 
         const next = emit(state, trashSignal(state, [mine.instanceId]));
@@ -423,7 +423,7 @@ describe("SubjectMatch quantifiers", () => {
 
     it("ALL_OF does not stage when one subject fails the filter", () => {
         const { state, mine, theirs } = boardWithTrashListener({
-            kind: "ALL_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ALL_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
 
         const next = emit(state, trashSignal(state, [mine.instanceId, theirs.instanceId]));
@@ -435,7 +435,7 @@ describe("SubjectMatch quantifiers", () => {
     // that named nothing.
     it("ALL_OF does not stage for an empty subject set", () => {
         const { state } = boardWithTrashListener({
-            kind: "ALL_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ALL_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
 
         const next = emit(state, trashSignal(state, []));
@@ -447,7 +447,7 @@ describe("SubjectMatch quantifiers", () => {
     // subjects that matched, never the raw set.
     it("ANY_OF stages on a partial match", () => {
         const { state, mine, theirs } = boardWithTrashListener({
-            kind: "ANY_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ANY_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
 
         const next = emit(state, trashSignal(state, [mine.instanceId, theirs.instanceId]));
@@ -460,7 +460,7 @@ describe("SubjectMatch quantifiers", () => {
     // only one is the effect's business.
     it("carries the FILTERED subjects, not the raw signal set", () => {
         const { state, mine, theirs } = boardWithTrashListener({
-            kind: "ANY_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ANY_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
 
         const next = emit(state, trashSignal(state, [mine.instanceId, theirs.instanceId]));
@@ -474,7 +474,7 @@ describe("SubjectMatch quantifiers", () => {
     // are what the effect is about. It is a gate refinement, not a narrowing.
     it("ALL_OF carries every subject, not just the ones tested", () => {
         const { state, mine } = boardWithTrashListener({
-            kind: "ALL_OF", filter: { kind: "CONTROLLER", controller: "SELF" },
+            kind: "ALL_OF", filter: { kind: "CONTROLLER", side: "SELF" },
         });
         const second = makeCharacterInstance({ controller: "p1", cardId: FILLER_CARD, currentZone: "HAND" });
         const withSecond = placeCard(state, second, "HAND", "p1");

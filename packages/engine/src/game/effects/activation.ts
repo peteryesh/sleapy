@@ -92,7 +92,7 @@ function subjectsMatch(state: GameState, ctx: EvalContext, subjects: CardSnapsho
 
 function isActiveZone(state: GameState, ctx: EvalContext, activeZone: OneOf<Zone> | undefined): boolean {
     if (activeZone === undefined) return true;
-    const card = getCardInstance(state, ctx.source);
+    const card = getCardInstance(state, ctx.sourceId);
     return card.currentZone !== null &&activeZone.includes(card.currentZone);
 }
 

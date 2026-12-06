@@ -3,6 +3,7 @@ import { produce } from "immer";
 import { evalCardFilter } from "../../evaluator";
 import { captureSnapshot } from "../../game/snapshot";
 import type {
+    CardFilter,
     EvalContext,
     GameState,
     CardDef,
@@ -52,7 +53,7 @@ function buildState(instances: CardInstance[], defs: Record<string, Partial<Card
     return createTestState([SELF, OPP], instanceMap, zonesFromInstances(instances), definitions);
 }
 
-// A character instance with arbitrary field overrides (flipped, isRested, controller, zone, ...).
+// A character instance with arbitrary field overrides (flipped, rested, controller, zone, ...).
 function char(overrides: Partial<CharacterInstance> = {}): CharacterInstance {
     return { ...(makeCharacterInstance() as CharacterInstance), ...overrides };
 }
@@ -64,8 +65,8 @@ function singleChar(def: Partial<CardDef> = {}): { state: GameState; id: CardIns
     return { state, id: inst.instanceId };
 }
 
-function ctx(source: CardInstanceId = "source", self: PlayerId = SELF): EvalContext {
-    return { self, source };
+function ctx(sourceId: CardInstanceId = "source", controller: PlayerId = SELF): EvalContext {
+    return { controller, sourceId };
 }
 
 describe("any", () => {
@@ -104,27 +105,31 @@ describe("controller", () => {
     it("should return true for cards controlled by self when controller is 'SELF'", () => {
         const c = char({ controller: SELF });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", controller: "SELF" })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", side: "SELF" })).toBe(true);
     });
     it("should return false for cards controlled by other players when controller is 'SELF'", () => {
         const c = char({ controller: OPP });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", controller: "SELF" })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", side: "SELF" })).toBe(false);
     });
     it("should return true for cards controlled by other players when controller is 'OPPONENT'", () => {
         const c = char({ controller: OPP });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", controller: "OPPONENT" })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", side: "OPPONENT" })).toBe(true);
     });
     it("should return false for cards controlled by self when controller is 'OPPONENT'", () => {
         const c = char({ controller: SELF });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", controller: "OPPONENT" })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", side: "OPPONENT" })).toBe(false);
     });
-    it("should return true for cards controlled by any player when controller is 'ANY'", () => {
+    // "Either side" is written by omitting the CONTROLLER filter, never by omitting
+    // `side`. A filter that arrives without one (remote data the types cannot vouch
+    // for) must fail loudly rather than quietly match.
+    it("throws when side is missing", () => {
         const c = char({ controller: OPP });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "CONTROLLER", controller: "ANY" })).toBe(true);
+        const malformed = { kind: "CONTROLLER" } as CardFilter;
+        expect(() => evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), malformed)).toThrow();
     });
 });
 
@@ -365,91 +370,91 @@ describe("attribute", () => {
 });
 
 describe("playable card rested", () => {
-    it("should return true for cards that are rested when isRested is true", () => {
-        const c = char({ isRested: true });
+    it("should return true for cards that are rested when rested is true", () => {
+        const c = char({ rested: true });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", isRested: true })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", rested: true })).toBe(true);
     });
-    it("should return false for cards that are not rested when isRested is true", () => {
-        const c = char({ isRested: false });
+    it("should return false for cards that are not rested when rested is true", () => {
+        const c = char({ rested: false });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", isRested: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", rested: true })).toBe(false);
     });
-    it("should return true for cards that are not rested when isRested is false", () => {
-        const c = char({ isRested: false });
+    it("should return true for cards that are not rested when rested is false", () => {
+        const c = char({ rested: false });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", isRested: false })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", rested: false })).toBe(true);
     });
-    it("should return false for cards that are rested when isRested is false", () => {
-        const c = char({ isRested: true });
+    it("should return false for cards that are rested when rested is false", () => {
+        const c = char({ rested: true });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", isRested: false })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "RESTED", rested: false })).toBe(false);
     });
 });
 
 describe("don rested", () => {
-    it("should return true for DON cards that are in the rested zone when isRested is true", () => {
+    it("should return true for DON cards that are in the rested zone when rested is true", () => {
         const don = makeDonInstance({ currentZone: "DON_RESTED" });
         const state = buildState([don]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", isRested: true })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", rested: true })).toBe(true);
     });
-    it("should return false for DON cards that are not in the rested zone when isRested is true", () => {
+    it("should return false for DON cards that are not in the rested zone when rested is true", () => {
         const don = makeDonInstance({ currentZone: "DON_ACTIVE" });
         const state = buildState([don]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", isRested: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", rested: true })).toBe(false);
     });
-    it("should return true for DON cards that are not in the rested zone when isRested is false", () => {
+    it("should return true for DON cards that are not in the rested zone when rested is false", () => {
         const don = makeDonInstance({ currentZone: "DON_ACTIVE" });
         const state = buildState([don]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", isRested: false })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", rested: false })).toBe(true);
     });
-    it("should return false for DON cards that are in the rested zone when isRested is false", () => {
+    it("should return false for DON cards that are in the rested zone when rested is false", () => {
         const don = makeDonInstance({ currentZone: "DON_RESTED" });
         const state = buildState([don]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", isRested: false })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "RESTED", rested: false })).toBe(false);
     });
 });
 
 describe("deck card flipped in life", () => {
     // All tests are for cards in the life zone, since flipped only matters there
-    it("should return true for cards that are flipped when isFlipped is true", () => {
+    it("should return true for cards that are flipped when flipped is true", () => {
         const c = char({ currentZone: "LIFE", flipped: true });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", isFlipped: true })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", flipped: true })).toBe(true);
     });
-    it("should return false for cards that are not flipped when isFlipped is true", () => {
+    it("should return false for cards that are not flipped when flipped is true", () => {
         const c = char({ currentZone: "LIFE", flipped: false });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", isFlipped: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", flipped: true })).toBe(false);
     });
-    it("should return true for cards that are not flipped when isFlipped is false", () => {
+    it("should return true for cards that are not flipped when flipped is false", () => {
         const c = char({ currentZone: "LIFE", flipped: false });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", isFlipped: false })).toBe(true);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", flipped: false })).toBe(true);
     });
-    it("should return false for cards that are flipped when isFlipped is false", () => {
+    it("should return false for cards that are flipped when flipped is false", () => {
         const c = char({ currentZone: "LIFE", flipped: true });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", isFlipped: false })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", flipped: false })).toBe(false);
     });
 
     it("should return false for a flipped card outside the life zone (rule only applies in life)", () => {
         const c = char({ currentZone: "CHARACTERS", flipped: true });
         const state = buildState([c]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", isFlipped: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, c.instanceId), { kind: "FLIPPED", flipped: true })).toBe(false);
     });
 
-    it("should return false for DON cards regardless of isFlipped value", () => {
+    it("should return false for DON cards regardless of flipped value", () => {
         const don = makeDonInstance({ currentZone: "DON_ACTIVE" });
         const state = buildState([don]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "FLIPPED", isFlipped: true })).toBe(false);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "FLIPPED", isFlipped: false })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "FLIPPED", flipped: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, don.instanceId), { kind: "FLIPPED", flipped: false })).toBe(false);
     });
-    it("should return false for LEADER cards regardless of isFlipped value", () => {
+    it("should return false for LEADER cards regardless of flipped value", () => {
         const leader = makeLeaderInstance();
         const state = buildState([leader]);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, leader.instanceId), { kind: "FLIPPED", isFlipped: true })).toBe(false);
-        expect(evalCardFilter(state, ctx(), captureSnapshot(state, leader.instanceId), { kind: "FLIPPED", isFlipped: false })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, leader.instanceId), { kind: "FLIPPED", flipped: true })).toBe(false);
+        expect(evalCardFilter(state, ctx(), captureSnapshot(state, leader.instanceId), { kind: "FLIPPED", flipped: false })).toBe(false);
     });
 });
 
@@ -461,7 +466,7 @@ describe("and", () => {
             kind: "AND",
             filters: [
                 { kind: "CLASS", cardClass: "CHARACTER" },
-                { kind: "CONTROLLER", controller: "SELF" },
+                { kind: "CONTROLLER", side: "SELF" },
             ],
         })).toBe(true);
     });

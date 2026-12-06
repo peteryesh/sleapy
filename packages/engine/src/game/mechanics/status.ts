@@ -14,7 +14,7 @@ import { getCardInstance } from './helpers';
 export function setActive(state: GameState, instanceId: CardInstanceId): GameState {
     return produce(state, draft => {
         const card = getCardInstance(draft, instanceId);
-        card.isRested = false;
+        card.rested = false;
     });
 }
 
@@ -30,7 +30,7 @@ export function setRested(state: GameState, instanceId: CardInstanceId): GameSta
     return produce(state, draft => {
         const card = getCardInstance(draft, instanceId);
         if (!card) throw new Error(`Cannot find card instance ${instanceId}`);
-        card.isRested = true;
+        card.rested = true;
     });
 }
 

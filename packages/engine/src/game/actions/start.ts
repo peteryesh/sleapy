@@ -9,7 +9,7 @@ import { OPENING_HAND_SIZE } from '../constants';
 import { enterStartGamePhase, cardsDraw, sendHandToDeck, sendTopDeckToLife } from '../operations';
 import { getCardDef } from '../mechanics';
 
-export function applyChooseFirstPlayer(state: GameState, action: Extract<GameAction, { type: "CHOOSE_FIRST_PLAYER" }>): GameState {
+export function applySelectFirstPlayer(state: GameState, action: Extract<GameAction, { type: "SELECT_FIRST_PLAYER" }>): GameState {
     const { playerId, choice } = action; // deciderId picks, choice is the playerId of the player to go first
     if (state.setup.coinFlipWinner !== playerId) {
         throw new InvalidActionError(`Player ${playerId} cannot choose turn order because they did not win the coin flip`);

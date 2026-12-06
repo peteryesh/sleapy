@@ -14,7 +14,7 @@ import { createTestState, makeCharacterInstance, resetIds } from "../helpers";
 const SELF: PlayerId = "p1";
 const OPP: PlayerId = "p2";
 
-const evalContext: EvalContext = { self: SELF, source: "source" };
+const evalContext: EvalContext = { controller: SELF, sourceId: "source" };
 
 // A trivial state for the pure-arithmetic cases that never read game state.
 let state: GameState;
@@ -77,7 +77,7 @@ describe("COUNT", () => {
         const expression: AmountExpression = {
             kind: "COUNT",
             zones: ["CHARACTERS"],
-            filter: { kind: "CONTROLLER", controller: "SELF" },
+            filter: { kind: "CONTROLLER", side: "SELF" },
         };
         expect(evalAmountExpression(s, evalContext, expression)).toBe(2);
     });
@@ -86,7 +86,7 @@ describe("COUNT", () => {
         const expression: AmountExpression = {
             kind: "COUNT",
             zones: ["CHARACTERS"],
-            filter: { kind: "CONTROLLER", controller: "OPPONENT" },
+            filter: { kind: "CONTROLLER", side: "OPPONENT" },
         };
         expect(evalAmountExpression(s, evalContext, expression)).toBe(1);
     });

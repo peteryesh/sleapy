@@ -81,7 +81,7 @@ export function createInstance(instanceId: CardInstanceId, cardClass: CardClass,
         instanceId,
         controller,
         currentZone: initialZone,
-        isRested: false
+        rested: false
     };
     switch (cardClass) {
         case "LEADER":
@@ -121,7 +121,7 @@ export function createInstance(instanceId: CardInstanceId, cardClass: CardClass,
             return {
                 ...baseInstance,
                 class: "DON",
-                isRested: false,
+                rested: false,
                 attachedTo: null,
                 donValue: 1000
             } as DonInstance;

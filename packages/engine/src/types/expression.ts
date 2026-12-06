@@ -2,8 +2,8 @@ import type { CardClass, Color, Attribute, Zone, CardInstanceId, PlayerId } from
 import type { CardSnapshot } from './card';
 
 export type EvalContext = {
-    self: PlayerId;
-    source: CardInstanceId;
+    controller: PlayerId;
+    sourceId: CardInstanceId;
     /**
      * What the activating signal was about, if there IS an activating signal in scope.
      *
@@ -22,7 +22,7 @@ export type ComparisonOp = ">=" | "<=" | "==" | ">" | "<";
 export type CardFilter =
     | { kind: "ANY" }
     | { kind: "THIS" }
-    | { kind: "CONTROLLER"; controller: "SELF" | "OPPONENT" | "ANY" }
+    | { kind: "CONTROLLER"; side: Side }
     | { kind: "NAME"; name: string }              // checks name and aliases
     | { kind: "CLASS"; cardClass: CardClass }
     // Stat comparisons come in COMPUTED / BASE pairs rather than one member carrying a
@@ -43,8 +43,8 @@ export type CardFilter =
     | { kind: "COLOR"; color: Color }
     | { kind: "TYPE"; cardType: string }          // OPTCG group/affiliation
     | { kind: "ATTRIBUTE"; attribute: Attribute }
-    | { kind: "RESTED"; isRested: boolean }
-    | { kind: "FLIPPED"; isFlipped: boolean }
+    | { kind: "RESTED"; rested: boolean }
+    | { kind: "FLIPPED"; flipped: boolean }
     | { kind: "AND"; filters: CardFilter[] }
     | { kind: "OR"; filters: CardFilter[] }
     | { kind: "NOT"; filter: CardFilter };
@@ -131,6 +131,8 @@ export type TargetExpression =
             kind: "PLAYER_CHOICE_TARGET";
             zones: Zone[];
             filter?: CardFilter;
-            chooser: "SELF" | "OPPONENT";
+            chooser: Side;
             limits: TargetLimit[];
         }
+
+export type Side = "SELF" | "OPPONENT";

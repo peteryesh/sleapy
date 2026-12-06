@@ -33,7 +33,7 @@ describe("SELF_TARGET", () => {
 
         const targets = evalTargetExpression(board.state, makeEvalContext(board.source), selfTarget());
 
-        expect(targets).toEqual([board.source]);
+        expect(targets.map(t => t.instanceId)).toEqual([board.source]);
     });
 });
 
@@ -46,7 +46,7 @@ describe("SELECTOR_TARGET", () => {
 
         const targets = evalTargetExpression(board.state, makeEvalContext(board.source), selector(["CHARACTERS"]));
 
-        expect(sortedIds(targets)).toEqual(sortedIds([
+        expect(sortedIds(targets.map(t => t.instanceId))).toEqual(sortedIds([
             board.source, board.selfLow, board.selfMid, board.oppLow, board.oppHigh,
         ]));
     });
@@ -57,7 +57,7 @@ describe("SELECTOR_TARGET", () => {
         const targets = evalTargetExpression(
             board.state, makeEvalContext(board.source), selector(["CHARACTERS"], CONTROLLED_BY_OPPONENT));
 
-        expect(sortedIds(targets)).toEqual(sortedIds([board.oppLow, board.oppHigh]));
+        expect(sortedIds(targets.map(t => t.instanceId))).toEqual(sortedIds([board.oppLow, board.oppHigh]));
     });
 });
 
@@ -73,7 +73,7 @@ describe("PLAYER_CHOICE_TARGET", () => {
         const targets = evalTargetExpression(
             board.state, makeEvalContext(board.source), playerChoice(["CHARACTERS"], restrictiveLimits()));
 
-        expect(sortedIds(targets)).toEqual(sortedIds([
+        expect(sortedIds(targets.map(t => t.instanceId))).toEqual(sortedIds([
             board.source, board.selfLow, board.selfMid, board.oppLow, board.oppHigh,
         ]));
     });
@@ -87,7 +87,7 @@ describe("PLAYER_CHOICE_TARGET", () => {
             playerChoice(["CHARACTERS"], restrictiveLimits(), { filter: CONTROLLED_BY_SELF }),
         );
 
-        expect(sortedIds(targets)).toEqual(sortedIds([board.source, board.selfLow, board.selfMid]));
+        expect(sortedIds(targets.map(t => t.instanceId))).toEqual(sortedIds([board.source, board.selfLow, board.selfMid]));
     });
 });
 

@@ -9,8 +9,6 @@ export type Color = 'BLACK' | 'BLUE' | 'GREEN' | 'PURPLE' | 'RED' | 'YELLOW';
 export type Attribute = '?' | 'RANGED' | 'SLASH' | 'SPECIAL' | 'STRIKE' | 'WISDOM';
 
 export type PlayerId = string;
-export type ListenerId = string;
-export type FrameId = string;
 
 export type Zone =
     | 'CHARACTERS'
@@ -47,9 +45,6 @@ export type MulliganChoice = "PENDING" | "KEEP" | "MULLIGAN";
 
 export type StackPosition = "TOP" | "BOTTOM";
 export type LifeOrientation = "FACEUP" | "FACEDOWN";
-
-export type RevealedTo = "BOTH" | "SELF" | "OPPONENT";
-export type CompareOp = ">=" | "<=" | "==" | ">" | "<";
 
 export type Keyword =
   | "BLOCKER"

@@ -16,16 +16,16 @@ beforeEach(() => {
 describe("declareAttack", () => {
     it("declare attack from character to rested character", () => {
         const attacker = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         state = createTestState(
             ["p1", "p2"],
             { [attacker.instanceId]: attacker, [defender.instanceId]: defender },
             { p1: { characters: [attacker.instanceId] }, p2: { characters: [defender.instanceId] } }
         );
         const next = declareAttack(state, "p1", attacker.instanceId, defender.instanceId);
-        // attacker starts standing - covered by makeCharacterInstance default (isRested: false)
+        // attacker starts standing - covered by makeCharacterInstance default (rested: false)
         // attacker ends rested
-        expect(next.instances[attacker.instanceId].isRested).toBe(true);
+        expect(next.instances[attacker.instanceId].rested).toBe(true);
         // defender character is rested - covered by setup
         // currentBattle is set
         expect(next.currentBattle).not.toBeNull();
@@ -47,8 +47,8 @@ describe("declareAttack", () => {
         const next = declareAttack(state, "p1", attacker.instanceId, defender.instanceId);
         // attacker starts standing
         // attacker ends rested
-        expect(next.instances[attacker.instanceId].isRested).toBe(true);
-        // defender leader is standing - covered by makeLeaderInstance default (isRested: false)
+        expect(next.instances[attacker.instanceId].rested).toBe(true);
+        // defender leader is standing - covered by makeLeaderInstance default (rested: false)
         // currentBattle is set
         expect(next.currentBattle).not.toBeNull();
         // currentBattle has attacker as attackerId
@@ -60,7 +60,7 @@ describe("declareAttack", () => {
 
     it("declare attack from leader to rested character", () => {
         const attacker = makeLeaderInstance({ controller: "p1" });
-        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         state = createTestState(
             ["p1", "p2"],
             { [attacker.instanceId]: attacker, [defender.instanceId]: defender },
@@ -69,7 +69,7 @@ describe("declareAttack", () => {
         const next = declareAttack(state, "p1", attacker.instanceId, defender.instanceId);
         // attacker starts standing
         // attacker ends rested
-        expect(next.instances[attacker.instanceId].isRested).toBe(true);
+        expect(next.instances[attacker.instanceId].rested).toBe(true);
         // defender character is rested - covered by setup
         // currentBattle is set
         expect(next.currentBattle).not.toBeNull();
@@ -91,8 +91,8 @@ describe("declareAttack", () => {
         const next = declareAttack(state, "p1", attacker.instanceId, defender.instanceId);
         // attacker starts standing
         // attacker ends rested
-        expect(next.instances[attacker.instanceId].isRested).toBe(true);
-        // defender leader is standing - covered by makeLeaderInstance default (isRested: false)
+        expect(next.instances[attacker.instanceId].rested).toBe(true);
+        // defender leader is standing - covered by makeLeaderInstance default (rested: false)
         // currentBattle is set
         expect(next.currentBattle).not.toBeNull();
         // currentBattle has attacker as attackerId
@@ -115,10 +115,10 @@ describe("declareBlocker", () => {
         );
         state = updateCurrentBattle(state, { attackerId: attacker.instanceId, defenderId: originalDefender.instanceId, counter: 0 });
         const next = declareBlocker(state, "p2", blocker.instanceId);
-        // blocker starts standing - covered by makeCharacterInstance default (isRested: false)
+        // blocker starts standing - covered by makeCharacterInstance default (rested: false)
         // blocker is different from original defender - covered by setup
         // blocker ends rested
-        expect(next.instances[blocker.instanceId].isRested).toBe(true);
+        expect(next.instances[blocker.instanceId].rested).toBe(true);
         // currentBattle defender is now blocker
         expect(next.currentBattle?.defenderId).toBe(blocker.instanceId);
         // currentBattle still has the same attacker
@@ -130,7 +130,7 @@ describe("declareBlocker", () => {
 
     it("declare a leader as blocker", () => {
         const attacker = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         const blocker = makeLeaderInstance({ controller: "p2" });
         state = createTestState(
             ["p1", "p2"],
@@ -142,7 +142,7 @@ describe("declareBlocker", () => {
         // blocker starts standing
         // blocker is different from original defender
         // blocker ends rested
-        expect(next.instances[blocker.instanceId].isRested).toBe(true);
+        expect(next.instances[blocker.instanceId].rested).toBe(true);
         // currentBattle defender is now blocker
         expect(next.currentBattle?.defenderId).toBe(blocker.instanceId);
         // currentBattle is still the same attacker
@@ -156,7 +156,7 @@ describe("declareBlocker", () => {
 describe("redirectAttack", () => {
     it("choose another standing character as the target of redirected attack", () => {
         const attacker = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         const newTarget = makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" });
         state = createTestState(
             ["p1", "p2"],
@@ -168,7 +168,7 @@ describe("redirectAttack", () => {
         // new target is the new defender id
         expect(next.currentBattle?.defenderId).toBe(newTarget.instanceId);
         // new target is still standing (legal for redirect)
-        expect(next.instances[newTarget.instanceId].isRested).toBe(false);
+        expect(next.instances[newTarget.instanceId].rested).toBe(false);
         // currentBattle still has the same attacker
         expect(next.currentBattle?.attackerId).toBe(attacker.instanceId);
         assertValidGameState(next);
@@ -176,8 +176,8 @@ describe("redirectAttack", () => {
 
     it("choose another rested character as the target of redirected attack", () => {
         const attacker = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
-        const newTarget = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const originalDefender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
+        const newTarget = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         state = createTestState(
             ["p1", "p2"],
             { [attacker.instanceId]: attacker, [originalDefender.instanceId]: originalDefender, [newTarget.instanceId]: newTarget },
@@ -188,7 +188,7 @@ describe("redirectAttack", () => {
         // new target is the new defender id
         expect(next.currentBattle?.defenderId).toBe(newTarget.instanceId);
         // new target is still rested
-        expect(next.instances[newTarget.instanceId].isRested).toBe(true);
+        expect(next.instances[newTarget.instanceId].rested).toBe(true);
         // currentBattle still has the same attacker
         expect(next.currentBattle?.attackerId).toBe(attacker.instanceId);
         assertValidGameState(next);
@@ -196,7 +196,7 @@ describe("redirectAttack", () => {
 
     it("choose the same target as the target of redirected attack", () => {
         const attacker = makeCharacterInstance({ controller: "p1", currentZone: "CHARACTERS" });
-        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), isRested: true };
+        const defender = { ...makeCharacterInstance({ controller: "p2", currentZone: "CHARACTERS" }), rested: true };
         state = createTestState(
             ["p1", "p2"],
             { [attacker.instanceId]: attacker, [defender.instanceId]: defender },
@@ -206,7 +206,7 @@ describe("redirectAttack", () => {
         const next = redirectAttack(state, "p2", defender.instanceId, { kind: "RULE" });
         // target starts rested - covered by setup
         // target is still rested
-        expect(next.instances[defender.instanceId].isRested).toBe(true);
+        expect(next.instances[defender.instanceId].rested).toBe(true);
         // currentBattle still has the same attacker
         expect(next.currentBattle?.attackerId).toBe(attacker.instanceId);
         // currentBattle still has the same defender

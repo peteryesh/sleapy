@@ -2,7 +2,7 @@ import type { GameState } from '../../types/state';
 import type { GameAction } from '../../types/action';
 import { InvalidActionError } from '../../errors';
 import { playCard, donAttach, declareAttack, declareBlocker, playCounter, sendTriggerToHand, sendTriggerToTrash, enterEndOfTurnPhase, enterCounterPhase, enterBattleResolutionPhase, enterBlockerPhase, resolveBattle, displaceCard } from '../operations';
-import { getZoneArray, promoteEffect, pushSelectedTarget, selectQueuedEffect } from '../mechanics';
+import { getZoneArray, promoteEffect, pushTarget, selectQueuedEffect } from '../mechanics';
 import { captureSnapshot } from '../snapshot';
 
 
@@ -11,16 +11,16 @@ export function applyPlayCard(state: GameState, action: Extract<GameAction, { ty
     return playCard(state, action.playerId, action.instanceId, { kind: "PLAYER" });
 }
 
-export function applyDisplaceCardOnField(state: GameState, action: Extract<GameAction, { type: "DISPLACE_ON_FIELD"}>): GameState {
+export function applySelectDisplaceOnField(state: GameState, action: Extract<GameAction, { type: "SELECT_DISPLACE_ON_FIELD"}>): GameState {
     if (!state.decisionPoint) throw new InvalidActionError(`No decision point set for displacement`);
     if (state.decisionPoint.type !== "DISPLACE_CARD") throw new InvalidActionError(`Cannot displace card for decsion type: ${state.decisionPoint.type}`);
-    return displaceCard(state, action.playerId, state.decisionPoint.playedCardId, action.displacedId);
+    return displaceCard(state, action.playerId, state.decisionPoint.playedInstanceId, action.displacedId);
 }
 
 // Attach DON
 export function applyAttachDon(state: GameState, action: Extract<GameAction, { type: "ATTACH_DON" }>): GameState {
     const donIds = getZoneArray(state, action.playerId, "DON_ACTIVE").slice(0, action.count);
-    return donAttach(state, action.playerId, donIds, action.targetId, "DON_ACTIVE", { kind: "PLAYER" });
+    return donAttach(state, action.playerId, donIds, action.destinationId, "DON_ACTIVE", { kind: "PLAYER" });
 }
 
 // Declare attack
@@ -42,7 +42,7 @@ export function applyCompleteBattle(state: GameState, action: Extract<GameAction
 }
 
 // Complete later
-export function applyTriggerActivation(state: GameState, action: Extract<GameAction, { type: "ACTIVATE_TRIGGER" }>): GameState {
+export function applyActivateTrigger(state: GameState, action: Extract<GameAction, { type: "ACTIVATE_TRIGGER" }>): GameState {
     if (!action.activate) {
         // decline trigger, move card from trigger zone to hand
         return sendTriggerToHand(state, action.playerId, { kind: "RULE" });
@@ -79,15 +79,15 @@ export function applyNextPhase(state: GameState, action: Extract<GameAction, { t
 //
 // The guard is unreachable through the reducer, which validates first with the same
 // helper, and is kept because this must not assume its only caller.
-export function applyChooseNextEffect(state: GameState, action: Extract<GameAction, { type: "CHOOSE_NEXT_EFFECT" }>): GameState {
+export function applySelectNextEffect(state: GameState, action: Extract<GameAction, { type: "SELECT_NEXT_EFFECT" }>): GameState {
     const chosen = selectQueuedEffect(state, action.playerId, action.index, action.instanceId, action.effectId);
     if (typeof chosen === "string") throw new InvalidActionError(chosen);
     // Passes the object from the frame, not a copy — promoteEffect splices by identity.
     return promoteEffect(state, chosen);
 }
 
-export function applyChooseTarget(state: GameState, action: Extract<GameAction, { type: "CHOOSE_TARGET" }>): GameState {
-    // add target to the current effect context selected
-    state = pushSelectedTarget(state, captureSnapshot(state, action.instanceId));
+export function applySelectTarget(state: GameState, action: Extract<GameAction, { type: "SELECT_TARGET" }>): GameState {
+    // add the pick to the current effect context targets
+    state = pushTarget(state, captureSnapshot(state, action.instanceId));
     return state;
 }

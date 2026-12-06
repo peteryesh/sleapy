@@ -14,25 +14,25 @@ import { getCardDef } from "./helpers";
 // verbatim. Storing it here rather than re-deriving it at resolution is the point: by
 // then the board has moved on, and re-running the filter would read a post-mutation
 // world. What the effect carries is what satisfied the filter at signal time.
-export function stageEffect(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, effectId: EffectId, subjects: CardSnapshot[]): GameState {
-    const cardDef = getCardDef(state, instanceId);
-    if (!cardDef.effectDefs) throw new Error(`${instanceId} does not have an effect on its card definition on ${cardDef.id}`);
+export function stageEffect(state: GameState, controller: PlayerId, sourceId: CardInstanceId, effectId: EffectId, subjects: CardSnapshot[]): GameState {
+    const cardDef = getCardDef(state, sourceId);
+    if (!cardDef.effectDefs) throw new Error(`${sourceId} does not have an effect on its card definition on ${cardDef.id}`);
     const effectDef = cardDef.effectDefs[effectId];
     if (!effectDef) throw new Error(`${cardDef.id} has no effect ${effectId}`);
     const effectContext: EffectContext = {
-        playerId: playerId,
+        controller: controller,
         effectId: effectId,
-        instanceId: instanceId,
+        sourceId: sourceId,
         condition: effectDef.condition,
         steps: effectDef.steps,
         oncePerTurn: effectDef.oncePerTurn,
         subjects: subjects,
         cursor: 0,
-        selected: null,
+        targets: null,
         locals: {},
     };
     return produce(state, draft => {
-        draft.stagingFrame[playerId].push(effectContext);
+        draft.stagingFrame[controller].push(effectContext);
     })
 }
 
@@ -59,9 +59,9 @@ export function removeCurrentFrame(state: GameState): GameState {
 // whenever one card staged two effects.
 export function promoteEffect(state: GameState, effectContext: EffectContext): GameState {
     if (!state.effectQueue[0]) throw new Error(`No effect frame found in the queue`);
-    const playerId = effectContext.playerId;
+    const playerId = effectContext.controller;
     const idx = state.effectQueue[0][playerId].indexOf(effectContext);
-    if (idx < 0) throw new Error(`Effect ${effectContext.effectId} on ${effectContext.instanceId} is not in the current frame for ${playerId}`);
+    if (idx < 0) throw new Error(`Effect ${effectContext.effectId} on ${effectContext.sourceId} is not in the current frame for ${playerId}`);
     return produce(state, draft => {
         draft.effectQueue[0][playerId].splice(idx, 1);
         draft.currentEffect = effectContext;
@@ -90,8 +90,8 @@ export function selectQueuedEffect(
     const frame = state.effectQueue[0]?.[playerId] ?? [];
     const chosen = frame[index];
     if (!chosen) return `No effect awaiting resolution at index ${index} for ${playerId}`;
-    if (chosen.instanceId !== instanceId || chosen.effectId !== effectId) {
-        return `Effect at index ${index} is ${chosen.effectId} on ${chosen.instanceId}, not ${effectId} on ${instanceId}`;
+    if (chosen.sourceId !== instanceId || chosen.effectId !== effectId) {
+        return `Effect at index ${index} is ${chosen.effectId} on ${chosen.sourceId}, not ${effectId} on ${instanceId}`;
     }
     return chosen;
 }
@@ -109,18 +109,18 @@ export function advanceEffectCursor(state: GameState): GameState {
     });
 }
 
-export function pushSelectedTarget(state: GameState, snapshot: CardSnapshot): GameState {
+export function pushTarget(state: GameState, snapshot: CardSnapshot): GameState {
     return produce(state, draft => {
-        if (!draft.currentEffect) throw new Error(`Cannot push a selected target with no current effect`);
-        if (!draft.currentEffect.selected) draft.currentEffect.selected = [];
-        draft.currentEffect.selected.push(snapshot);
+        if (!draft.currentEffect) throw new Error(`Cannot push a target with no current effect`);
+        if (!draft.currentEffect.targets) draft.currentEffect.targets = [];
+        draft.currentEffect.targets.push(snapshot);
     });
 }
 
-export function clearSelectedTargets(state: GameState) {
+export function clearTargets(state: GameState) {
     return produce(state, draft => {
         if (!draft.currentEffect) throw new Error(`No effect context to clear`);
-        draft.currentEffect.selected = null;
+        draft.currentEffect.targets = null;
     });
 }
 
@@ -151,4 +151,4 @@ export function removeQueuedEffects(state: GameState, instanceId: CardInstanceId
 }
 
 const isSameEffect = (ctx: EffectContext, instanceId: CardInstanceId, effectId: EffectId) =>
-    ctx.instanceId === instanceId && ctx.effectId === effectId;
+    ctx.sourceId === instanceId && ctx.effectId === effectId;

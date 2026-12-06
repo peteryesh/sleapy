@@ -103,12 +103,12 @@ export function donReturn(state: GameState, playerId: PlayerId, donIds: CardInst
  * Attaches one or more DON to a target. It is the responsibility of the caller to check that the DON being attached are valid.
  * @param state - Game state
  * @param playerId - Player performing DON attachment
- * @param targetId - The target to attach one or more DON to
+ * @param destinationId - The target to attach one or more DON to
  * @param donIds - One or more DON to be attached to the target
  * @param signalCause - The cause for DON attachment
  * @return Game state with the specified DON attached to the target
  */
-export function donAttach(state: GameState, playerId: PlayerId, donIds: CardInstanceId[], targetId: CardInstanceId, fromDonZone: Zone, signalCause: SignalCause): GameState {
+export function donAttach(state: GameState, playerId: PlayerId, donIds: CardInstanceId[], destinationId: CardInstanceId, fromDonZone: Zone, signalCause: SignalCause): GameState {
     for (const donId of donIds) {
         const don = getCardInstance(state, donId);
         if (don.class !== "DON") throw new InvalidActionError(`Cannot attach non-DON instance ${donId} as a DON`);
@@ -116,12 +116,12 @@ export function donAttach(state: GameState, playerId: PlayerId, donIds: CardInst
         if (fromDonZone === "DON_ACTIVE" && don.currentZone !== "DON_ACTIVE") throw new InvalidActionError(`Attempting to attach DON ${donId} from ${don.currentZone}, expected DON_ACTIVE`);
         if (fromDonZone === "DON_RESTED" && don.currentZone !== "DON_RESTED") throw new InvalidActionError(`Attempting to attach DON ${donId} from ${don.currentZone}, expected DON_RESTED`);
 
-        const targetCard = getCardInstance(state, targetId);
-        if (targetCard.class !== "LEADER" && targetCard.class !== "CHARACTER") throw new InvalidActionError(`Cannot attach DON to instance ${targetId} of class ${targetCard.class}, expected LEADER or CHARACTER`);
-        if (don.controller !== targetCard.controller) throw new InvalidActionError(`${donId} cannot be attached to ${targetId} as they are controlled by different players`);
-        state = attachDon(state, donId, targetId);
+        const targetCard = getCardInstance(state, destinationId);
+        if (targetCard.class !== "LEADER" && targetCard.class !== "CHARACTER") throw new InvalidActionError(`Cannot attach DON to instance ${destinationId} of class ${targetCard.class}, expected LEADER or CHARACTER`);
+        if (don.controller !== targetCard.controller) throw new InvalidActionError(`${donId} cannot be attached to ${destinationId} as they are controlled by different players`);
+        state = attachDon(state, donId, destinationId);
     }
-    return emit(state, { type: "DON_ATTACHED", instanceIds: donIds, targetId: targetId, controller: playerId, cause: signalCause })
+    return emit(state, { type: "DON_ATTACHED", instanceIds: donIds, destinationId: destinationId, controller: playerId, cause: signalCause })
 }
 
 /**

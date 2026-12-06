@@ -229,7 +229,7 @@ describe("RESOLVE_EFFECT_ORDER", () => {
             const staged = parked();
             const real = getLegalActions(staged, "p1")[0] as { instanceId: string; effectId: string };
             expect(() => reducer(staged, {
-                type: "CHOOSE_NEXT_EFFECT", playerId: "p1", index: 7,
+                type: "SELECT_NEXT_EFFECT", playerId: "p1", index: 7,
                 instanceId: real.instanceId, effectId: real.effectId,
             })).toThrow(InvalidActionError);
         });
@@ -242,7 +242,7 @@ describe("RESOLVE_EFFECT_ORDER", () => {
                 index: number; instanceId: string; effectId: string;
             }[];
             expect(() => reducer(staged, {
-                type: "CHOOSE_NEXT_EFFECT", playerId: "p1",
+                type: "SELECT_NEXT_EFFECT", playerId: "p1",
                 index: first.index, instanceId: second.instanceId, effectId: second.effectId,
             })).toThrow(InvalidActionError);
         });
@@ -253,7 +253,7 @@ describe("RESOLVE_EFFECT_ORDER", () => {
                 index: number; instanceId: string; effectId: string;
             };
             expect(() => reducer(staged, {
-                type: "CHOOSE_NEXT_EFFECT", playerId: "p2",
+                type: "SELECT_NEXT_EFFECT", playerId: "p2",
                 index: real.index, instanceId: real.instanceId, effectId: real.effectId,
             })).toThrow(InvalidActionError);
         });

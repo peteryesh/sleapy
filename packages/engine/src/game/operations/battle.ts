@@ -20,13 +20,13 @@ export function declareAttack(state: GameState, playerId: PlayerId, attackerId: 
     // STATUS EFFECT: If a card exists that says "can only attack this card" then all other targets should be invalid
     if (attacker.currentZone !== "CHARACTERS" && attacker.currentZone !== "LEADER") throw new InvalidActionError(`Attacker ${attackerId} is not in the CHARACTERS or LEADER zone`);
     if (attacker.class !== "CHARACTER" && attacker.class !== "LEADER") throw new InvalidActionError(`Attacker ${attackerId} is not a character or leader`);
-    if (attacker.isRested) throw new InvalidActionError(`${attackerId} is rested and cannot declare an attack`);
+    if (attacker.rested) throw new InvalidActionError(`${attackerId} is rested and cannot declare an attack`);
     // STATUS EFFECT: Rush, character rush
     if (state.cardsPlayedThisTurn.includes(attackerId)) throw new InvalidActionError(`${attackerId} was played this turn and does not have rush`)
     // STATUS EFFECT: Need a check here for if a status effect is applied to the card that restricts its ability to attack
     if (defender.currentZone !== "CHARACTERS" && defender.currentZone !== "LEADER") throw new InvalidActionError(`Defender ${defenderId} is not in the CHARACTERS zone`);
     // STATUS EFFECT: If the defender is standing, need to check if a status effect allows to attack active characters
-    if (defender.class === "CHARACTER" && !defender.isRested) throw new InvalidActionError(`${defenderId} is an active character and ${attackerId} does not have the ability to attack active characters`);
+    if (defender.class === "CHARACTER" && !defender.rested) throw new InvalidActionError(`${defenderId} is an active character and ${attackerId} does not have the ability to attack active characters`);
     state = cardsSetRested(state, playerId, [attackerId], { kind: "RULE" });
     return emit(state, { type: "ATTACK_DECLARED", attackerId, defenderId, controller: playerId, cause: { kind: "PLAYER" } });
 
@@ -42,7 +42,7 @@ export function declareBlocker(state: GameState, playerId: PlayerId, blockerId: 
     if (blocker.controller !== playerId) throw new InvalidActionError(`Player ${playerId} does not control new target ${blockerId}`);
     // STATUS EFFECT: cannot block, cannot rest
     if (blocker.currentZone !== "CHARACTERS" && blocker.currentZone !== "LEADER") throw new InvalidActionError(`Blocker ${blockerId} is not in the CHARACTERS zone`);
-    if (blocker.isRested) throw new InvalidActionError(`${blockerId} is rested and cannot block`);
+    if (blocker.rested) throw new InvalidActionError(`${blockerId} is rested and cannot block`);
     state = cardsSetRested(state, playerId, [blockerId], { kind: "RULE" });
     state = emit(state, { type: "BLOCKER_DECLARED", blockerId, attackerId: battle.attackerId, prevDefenderId: prevDefenderId, controller: playerId, cause: { kind: "PLAYER" } });
     return enterCounterPhase(state);

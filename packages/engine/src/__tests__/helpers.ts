@@ -3,7 +3,7 @@ import type { GameState, PlayerZones } from "../types/state";
 import type { CardInstance, CardDef } from "../types/card";
 import type { CardId, CardInstanceId, PlayerId, Zone } from "../types/primitives";
 import type { EffectContext, EffectDef, EffectId, EffectStep } from "../types/effect";
-import type { CardFilter, CardStatType, EvalContext, TargetExpression, TargetLimit } from "../types/expression";
+import type { CardFilter, CardStatType, EvalContext, Side, TargetExpression, TargetLimit } from "../types/expression";
 import { getZoneArray } from "../game/mechanics/helpers";
 import { assertValidGameState } from "./invariants";
 
@@ -135,7 +135,7 @@ export function makeCharacterInstance(
         controller: overrides.controller ?? "p1",
         class: "CHARACTER",
         currentZone: overrides.currentZone ?? "DECK",
-        isRested: false,
+        rested: false,
         attachedDon: [],
         playedOnTurns: [],
         flipped: false,
@@ -152,7 +152,7 @@ export function makeDonInstance(
         class: "DON",
         controller: overrides.controller ?? "p1",
         currentZone,
-        isRested: currentZone === "DON_RESTED",
+        rested: currentZone === "DON_RESTED",
         attachedTo: null,
         donValue: 1,
     };
@@ -168,7 +168,7 @@ export function makeStageInstance(
         controller: overrides.controller ?? "p1",
         class: "STAGE",
         currentZone: overrides.currentZone ?? "DECK",
-        isRested: false,
+        rested: false,
         attachedDon: [],
         playedOnTurns: [],
         flipped: false,
@@ -185,7 +185,7 @@ export function makeEventInstance(
         controller: overrides.controller ?? "p1",
         class: "EVENT",
         currentZone: overrides.currentZone ?? "DECK",
-        isRested: false,
+        rested: false,
         playedOnTurns: [],
         flipped: false,
     };
@@ -201,7 +201,7 @@ export function makeLeaderInstance(
         controller: overrides.controller ?? "p1",
         class: "LEADER",
         currentZone: "LEADER",
-        isRested: false,
+        rested: false,
         attachedDon: [],
     };
 }
@@ -378,16 +378,16 @@ export function makeGameBoard(opts: {
 // without staging a signal first.
 export function makeEffectContext(overrides: Partial<EffectContext> = {}): EffectContext {
     return {
-        playerId: "p1",
+        controller: "p1",
         effectId: "effect-1",
-        instanceId: "card-1",
+        sourceId: "card-1",
         // Defaults to the "activated, carries nothing" case — correct for any test
         // whose effect is not about its subjects. Override to assert on them.
         subjects: [],
         cursor: 0,
         // null, not [] — no selection is running. `[]` would claim one is open
         // before any step has executed.
-        selected: null,
+        targets: null,
         locals: {},
         steps: [],
         // Override to test consumption directly. A test that also goes through the
@@ -499,19 +499,19 @@ export function makeTargetingBoard() {
     return { ...board, selfLow, selfMid, oppLow, oppHigh, selfHand };
 }
 
-// The context a resolving effect sourced from `source` would evaluate under.
-export function makeEvalContext(source: CardInstanceId, self: PlayerId = "p1"): EvalContext {
-    return { self, source, subjects: [] };
+// The context a resolving effect sourced from `sourceId` would evaluate under.
+export function makeEvalContext(sourceId: CardInstanceId, controller: PlayerId = "p1"): EvalContext {
+    return { controller, sourceId, subjects: [] };
 }
 
 // Parks an effect on the board's source as currentEffect, cursor 0, nothing stepping
-// it yet. Two uses: isValidSelection reads `selected` off it (pass `selected`), and
+// it yet. Two uses: isValidSelection reads `targets` off it (pass `targets`), and
 // the prompt loop starts from it (pass `steps`, then call advance).
 export function parkEffect(board: TargetBoard, overrides: Partial<EffectContext> = {}): GameState {
     const playerId = board.state.instances[board.source].controller;
     return {
         ...board.state,
-        currentEffect: makeEffectContext({ playerId, instanceId: board.source, ...overrides }),
+        currentEffect: makeEffectContext({ controller: playerId, sourceId: board.source, ...overrides }),
     };
 }
 
@@ -526,7 +526,7 @@ export function selector(zones: Zone[], filter?: CardFilter): TargetExpression {
 export function playerChoice(
     zones: Zone[],
     limits: TargetLimit[],
-    opts: { filter?: CardFilter; chooser?: "SELF" | "OPPONENT" } = {},
+    opts: { filter?: CardFilter; chooser?: Side } = {},
 ): TargetExpression {
     return {
         kind: "PLAYER_CHOICE_TARGET",
@@ -565,5 +565,5 @@ export function sortedIds(ids: CardInstanceId[]): CardInstanceId[] {
     return [...ids].sort();
 }
 
-export const CONTROLLED_BY_SELF: CardFilter = { kind: "CONTROLLER", controller: "SELF" };
-export const CONTROLLED_BY_OPPONENT: CardFilter = { kind: "CONTROLLER", controller: "OPPONENT" };
+export const CONTROLLED_BY_SELF: CardFilter = { kind: "CONTROLLER", side: "SELF" };
+export const CONTROLLED_BY_OPPONENT: CardFilter = { kind: "CONTROLLER", side: "OPPONENT" };

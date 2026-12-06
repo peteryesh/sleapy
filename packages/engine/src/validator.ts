@@ -6,17 +6,17 @@ import { CHARACTERS_MAX, STAGE_MAX } from "./game/constants";
 import { evalContextOf, isValidSelection } from "./game/effects";
 
 const validActions: {[T in DecisionPoint['type']]: GameAction['type'][]} = {
-    SELECT_FIRST_PLAYER: ["CHOOSE_FIRST_PLAYER"],
+    SELECT_FIRST_PLAYER: ["SELECT_FIRST_PLAYER"],
     MULLIGAN: ["KEEP_HAND", "MULLIGAN"],
     START_TURN: ["NEXT_PHASE"],
     MAIN_ACTION: ["NEXT_PHASE", "PLAY_CARD", "ATTACH_DON", "DECLARE_ATTACK", "ACTIVATE_EFFECT"],
-    DISPLACE_CARD: ["DISPLACE_ON_FIELD"],
+    DISPLACE_CARD: ["SELECT_DISPLACE_ON_FIELD"],
     BLOCKER_SELECTION: ["NEXT_PHASE", "DECLARE_BLOCKER"],
     COUNTER_STEP: ["PLAY_COUNTER", "COMPLETE_BATTLE"],
     TRIGGER: ["ACTIVATE_TRIGGER"],
     REORDER: ["SUBMIT_REORDER"],
-    RESOLVE_EFFECT_ORDER: ["CHOOSE_NEXT_EFFECT"],
-    EFFECT_TARGET: ["CHOOSE_TARGET"],
+    RESOLVE_EFFECT_ORDER: ["SELECT_NEXT_EFFECT"],
+    EFFECT_TARGET: ["SELECT_TARGET"],
 }
 
 function actionFitsDecision(state: GameState, action: GameAction): boolean {
@@ -37,9 +37,9 @@ export function validate(state: GameState, action: GameAction): string | null {
     if (state.decisionPoint?.player !== action.playerId) return `${action.playerId} is not the acting player`;
     
     switch (action.type) {
-        case "CHOOSE_FIRST_PLAYER":
+        case "SELECT_FIRST_PLAYER":
             // Deciding player is the coinFlipWinner
-            if (action.playerId !== state.setup.coinFlipWinner) return `Only the coin flip winner can choose the first player`;
+            if (action.playerId !== state.setup.coinFlipWinner) return `Only the coin flip winner can select the first player`;
             // Choice is a player that exists
             if (!state.turnOrder.includes(action.choice)) return `Chosen first player ${action.choice} is not in the game`;
             break;
@@ -62,14 +62,14 @@ export function validate(state: GameState, action: GameAction): string | null {
             // Card has enough DON to be played
             if (state.playerZones[action.playerId].donActive.length < calculateCost(state, action.instanceId)) return `Player ${action.playerId} does not have enough DON to play this card`;
             break;
-        case "DISPLACE_ON_FIELD": {
+        case "SELECT_DISPLACE_ON_FIELD": {
             // Decision point has played card id context
             if (state.decisionPoint.type !== "DISPLACE_CARD") return `Decision point is not the right type: ${state.decisionPoint.type}`;            
             // Action displaced card has the same type as played card id
-            const playedCard = getCardInstance(state, state.decisionPoint.playedCardId);
+            const playedCard = getCardInstance(state, state.decisionPoint.playedInstanceId);
             const displacedCard = getCardInstance(state, action.displacedId);
             if (playedCard.controller !== action.playerId || displacedCard.controller !== action.playerId) return `Cards do not belong to the player performing displacement`;
-            if (playedCard.class !== displacedCard.class) return `Played card ${state.decisionPoint.playedCardId} with class ${playedCard.class} does not match ${displacedCard.class}`;
+            if (playedCard.class !== displacedCard.class) return `Played card ${state.decisionPoint.playedInstanceId} with class ${playedCard.class} does not match ${displacedCard.class}`;
             // If displaced card is in character zone, character zone is full
             if (playedCard.class === "CHARACTER" && state.playerZones[action.playerId].characters.length < CHARACTERS_MAX) {
                 return `Attempting to replace at non-full character zone`;
@@ -85,11 +85,11 @@ export function validate(state: GameState, action: GameAction): string | null {
             if (action.count <= 0) return `No DON given to attach`;
             // Count is not greater than the amount of active DON
             if (state.playerZones[action.playerId].donActive.length < action.count) return `${action.playerId} is attempting to attach more DON than they have active`;
-            // Target is controlled by the player
-            const target = getCardInstance(state, action.targetId);
-            if (target.controller !== action.playerId) return `Attempting to attach an active DON to a target that the active player does not control`;
-            // Target is a CHARACTER or a LEADER
-            if (target.class !== "CHARACTER" && target.class !== "LEADER") return `${action.targetId} is of class ${target.class} and cannot have DON attached to it`; 
+            // Destination is controlled by the player
+            const destination = getCardInstance(state, action.destinationId);
+            if (destination.controller !== action.playerId) return `Attempting to attach an active DON to a destination that the active player does not control`;
+            // Destination is a CHARACTER or a LEADER
+            if (destination.class !== "CHARACTER" && destination.class !== "LEADER") return `${action.destinationId} is of class ${destination.class} and cannot have DON attached to it`; 
             // All DON belong to the player and are from the DON_ACTIVE zone
             for (const donId of getZoneArray(state, action.playerId, "DON_ACTIVE").slice(0, action.count)) {
                 const don = getCardInstance(state, donId);
@@ -109,7 +109,7 @@ export function validate(state: GameState, action: GameAction): string | null {
             // Attacker belongs to the turn player
             if (attacker.controller !== action.playerId) return `${action.attackerId} is not controlled by the active player`;
             // Attacker is not rested
-            if (attacker.isRested) return `${action.attackerId} is rested and cannot attack`;
+            if (attacker.rested) return `${action.attackerId} is rested and cannot attack`;
             // Attacker was not played this turn or attacker has rush
             const playedThisTurn = state.cardsPlayedThisTurn.includes(action.attackerId);
             if (playedThisTurn) {
@@ -121,7 +121,7 @@ export function validate(state: GameState, action: GameAction): string | null {
             // Defender does not belong to the turn player
             if (defender.controller === action.playerId) return `${action.defenderId} cannot be controlled by the turn player`;
             // Defender is a CHARACTER and rested or attacker has attack active
-            if (defender.class === "CHARACTER" && !defender.isRested /** && attacker does not have attack active */) return `${action.defenderId} is not rested and ${action.attackerId} does not have attack active`;
+            if (defender.class === "CHARACTER" && !defender.rested /** && attacker does not have attack active */) return `${action.defenderId} is not rested and ${action.attackerId} does not have attack active`;
             
             // Defender is a LEADER
             if (defender.class !== "CHARACTER" && defender.class !== "LEADER") return `${action.defenderId} is not a valid attack target`;
@@ -143,7 +143,7 @@ export function validate(state: GameState, action: GameAction): string | null {
             if (blocker.class === "LEADER" && blocker.currentZone !== "LEADER") return `${action.blockerId} is a leader but is not in the leader zone`;
             if (blocker.class === "CHARACTER" && blocker.currentZone !== "CHARACTERS") return `${action.blockerId} cannot be declared a blocker from zone ${blocker.currentZone}`;
             // Blocker is not rested
-            if (blocker.isRested) return `${action.blockerId} is rested and cannot block`;
+            if (blocker.rested) return `${action.blockerId} is rested and cannot block`;
             // Blocker has the [Blocker] keyword NOT IMPLEMENTED
             return "Blocker not implemented";
             break;
@@ -189,19 +189,19 @@ export function validate(state: GameState, action: GameAction): string | null {
         }
         case "ACTIVATE_EFFECT":
             return "Not yet implemented";
-        case "CHOOSE_NEXT_EFFECT": {
+        case "SELECT_NEXT_EFFECT": {
             // Same helper the apply uses, so an action that validates cannot then fail
             // to apply — the two error paths are one implementation.
             const chosen = selectQueuedEffect(state, action.playerId, action.index, action.instanceId, action.effectId);
             if (typeof chosen === "string") return chosen;
             break;
         }
-        case "CHOOSE_TARGET": {
+        case "SELECT_TARGET": {
             // get effect eval context from the state
-            if (state.currentEffect === null) return `No current effect context to choose target for`;
+            if (state.currentEffect === null) return `No current effect context to select target for`;
             const currentEffectStep = state.currentEffect.steps[state.currentEffect.cursor];
             if (currentEffectStep.kind !== "PAYMENT" && currentEffectStep.kind !== "RESOLUTION") {
-                return `CHOOSE_TARGET can only be performed on effect steps with operations`;
+                return `SELECT_TARGET can only be performed on effect steps with operations`;
             }
             if (!("target" in currentEffectStep.operation)) {
                 return `No target expression in operation`;
@@ -210,7 +210,7 @@ export function validate(state: GameState, action: GameAction): string | null {
                 return `No target definition in operation`;
             }
             if (currentEffectStep.operation.target.kind !== "PLAYER_CHOICE_TARGET") {
-                return `Requires PLAYER_CHOICE_TARGET to choose targets`;
+                return `Requires PLAYER_CHOICE_TARGET to select targets`;
             }
             const decisionPoint = state.decisionPoint;
             if (decisionPoint.type !== "EFFECT_TARGET") {

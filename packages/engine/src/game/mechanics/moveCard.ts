@@ -94,9 +94,9 @@ export function addToZone(state: GameState, instanceId: CardInstanceId, targetZo
 
         if (instance.class === "DON") {
             if (targetZone === "DON_RESTED") {
-                (getCardInstance(draft, instance.instanceId) as DonInstance).isRested = true;
+                (getCardInstance(draft, instance.instanceId) as DonInstance).rested = true;
             } else if (targetZone === "DON_ACTIVE") {
-                (getCardInstance(draft, instance.instanceId) as DonInstance).isRested = false;
+                (getCardInstance(draft, instance.instanceId) as DonInstance).rested = false;
             }
         }
     });

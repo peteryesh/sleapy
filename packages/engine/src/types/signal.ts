@@ -1,6 +1,6 @@
-import { CardFilter } from './expression';
+import { CardFilter, Side } from './expression';
 import type { CardSnapshot } from './card';
-import type { CardInstanceId, PlayerId, Zone, StackPosition, RevealedTo, Phase, BattleRecord } from './primitives';
+import type { CardInstanceId, PlayerId, Zone, StackPosition, Phase, BattleRecord } from './primitives';
 
 // ============================================================
 // Shared Types
@@ -68,7 +68,7 @@ export type GameSignal =
     | { type: "DON_RESTED"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
     | { type: "DON_SET_ACTIVE"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
     | { type: "DON_RETURNED"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
-    | { type: "DON_ATTACHED"; instanceIds: CardInstanceId[]; targetId: CardInstanceId; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_ATTACHED"; instanceIds: CardInstanceId[]; destinationId: CardInstanceId; controller: PlayerId; cause: SignalCause }
     | { type: "DON_DETACHED"; instanceIds: CardInstanceId[]; originId: CardInstanceId, controller: PlayerId; cause: SignalCause }
 
     // Life & Damage
@@ -96,7 +96,7 @@ export type GameSignal =
     | { type: "BATTLE_RESOLVED"; battle: BattleRecord; attackerPower: number; defenderPower: number; outcome: "HIT" | "FAIL"; cause: SignalCause }
 
     // Generic
-    | { type: "CARD_REVEALED"; instanceId: CardInstanceId; controller: PlayerId; fromZone: Zone; revealedTo: RevealedTo; cause: SignalCause }
+    | { type: "CARD_REVEALED"; instanceId: CardInstanceId; controller: PlayerId; fromZone: Zone; revealedTo: Side; cause: SignalCause }
 
 type ListenerFields = { activeZone?: OneOf<Zone>; causeKind?: OneOf<SignalCauseType>; source?: CardFilter; };
 

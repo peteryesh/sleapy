@@ -51,7 +51,7 @@ export interface BaseCardInstance {
     instanceId: CardInstanceId;
     controller: PlayerId;
     currentZone: Zone | null;
-    isRested: boolean;
+    rested: boolean;
 }
 
 // Leader — like character but tracks life and has rule modifiers
@@ -87,10 +87,10 @@ export interface EventInstance extends BaseCardInstance {
 }
 
 // DON!! — attaches to characters/leader, tracks attachment
-// isRested reflects zone: true in DON_RESTED, false in DON_ACTIVE or DON_DECK; unchanged while attached
+// rested reflects zone: true in DON_RESTED, false in DON_ACTIVE or DON_DECK; unchanged while attached
 export interface DonInstance extends BaseCardInstance {
     class: "DON";
-    isRested: boolean;
+    rested: boolean;
     attachedTo: CardInstanceId | null;
     donValue: number;
 }
@@ -128,7 +128,7 @@ export interface CardSnapshot {
     controller: PlayerId;
     /** Where the card was at capture. null while a DON is attached to a card. */
     zoneAtCapture: Zone | null;
-    isRested: boolean;
+    rested: boolean;
     /** null for classes with no flipped state (DON, LEADER). */
     flipped: boolean | null;
     attachedDon: CardInstanceId[];

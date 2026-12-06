@@ -96,14 +96,14 @@ beforeEach(() => {
 // backwards, every filter and amount in the game silently evaluates for the wrong
 // player.
 describe("evalContextOf", () => {
-    it("maps EffectContext.playerId onto EvalContext.self", () => {
-        const ctx = makeEffectContext({ playerId: "p2", instanceId: "card-9" });
-        expect(evalContextOf(ctx).self).toBe("p2");
+    it("maps EffectContext.controller onto EvalContext.controller", () => {
+        const ctx = makeEffectContext({ controller: "p2", sourceId: "card-9" });
+        expect(evalContextOf(ctx).controller).toBe("p2");
     });
 
-    it("maps EffectContext.instanceId onto EvalContext.source", () => {
-        const ctx = makeEffectContext({ playerId: "p2", instanceId: "card-9" });
-        expect(evalContextOf(ctx).source).toBe("card-9");
+    it("maps EffectContext.sourceId onto EvalContext.sourceId", () => {
+        const ctx = makeEffectContext({ controller: "p2", sourceId: "card-9" });
+        expect(evalContextOf(ctx).sourceId).toBe("card-9");
     });
 });
 
@@ -141,13 +141,13 @@ const RESTABLE_ZONE: Record<RestableKind, Zone> = {
 
 function makeRestable(spec: RestSpec): CardInstance {
     const controller = spec.controller ?? "p1";
-    const isRested = spec.rested ?? false;
+    const rested = spec.rested ?? false;
     switch (spec.kind) {
-        case "CHARACTER": return { ...makeCharacterInstance({ controller, cardId: REST_CHAR }), isRested };
-        case "LEADER": return { ...makeLeaderInstance({ controller, cardId: REST_LEADER }), isRested };
-        case "STAGE": return { ...makeStageInstance({ controller, cardId: REST_STAGE }), isRested };
+        case "CHARACTER": return { ...makeCharacterInstance({ controller, cardId: REST_CHAR }), rested };
+        case "LEADER": return { ...makeLeaderInstance({ controller, cardId: REST_LEADER }), rested };
+        case "STAGE": return { ...makeStageInstance({ controller, cardId: REST_STAGE }), rested };
         // A rested DON is a DON in DON_RESTED — makeDonInstance derives the flag.
-        case "DON": return makeDonInstance({ controller, currentZone: isRested ? "DON_RESTED" : "DON_ACTIVE" });
+        case "DON": return makeDonInstance({ controller, currentZone: rested ? "DON_RESTED" : "DON_ACTIVE" });
     }
 }
 
@@ -172,24 +172,24 @@ function restBoard(specs: RestSpec[] = []): { state: GameState; source: string; 
 
 // REST as executeOperation runs it, with the effect parked on the board's source.
 // executeOperation skips the target prompt, so a PLAYER_CHOICE_TARGET reads exactly
-// the `selected` injected here. Tests name the picks by id; they are captured as
+// the `targets` injected here. Tests name the picks by id; they are captured as
 // snapshots against the board, the way applyChooseTarget records a pick. The result
 // is checked against the invariants: a DON rest is a zone move, which is where a
 // hand-rolled implementation breaks them.
 function runRest(
     board: ReturnType<typeof restBoard>,
     target: TargetExpression,
-    selected: string[] | null = null,
+    targets: string[] | null = null,
 ): GameState {
-    const snapshots = selected?.map(id => captureSnapshot(board.state, id)) ?? null;
-    const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: snapshots });
+    const snapshots = targets?.map(id => captureSnapshot(board.state, id)) ?? null;
+    const ctx = makeEffectContext({ controller: "p1", sourceId: board.source, targets: snapshots });
     const next = executeOperation({ ...board.state, currentEffect: ctx }, ctx, { type: "REST", target });
     assertValidGameState(next);
     return next;
 }
 
 // What "rested" means depends on the card: a DON rests by MOVING to its controller's
-// donRested; every other card flips isRested and stays exactly where it was.
+// donRested; every other card flips rested and stays exactly where it was.
 function expectRested(before: GameState, after: GameState, id: string): void {
     const card = after.instances[id];
     if (card.class === "DON") {
@@ -197,7 +197,7 @@ function expectRested(before: GameState, after: GameState, id: string): void {
         expect(after.playerZones[card.controller].donRested).toContain(id);
         expect(after.playerZones[card.controller].donActive).not.toContain(id);
     } else {
-        expect(card.isRested).toBe(true);
+        expect(card.rested).toBe(true);
         expect(card.currentZone).toBe(before.instances[id].currentZone);
     }
 }
@@ -208,7 +208,7 @@ function expectStanding(after: GameState, id: string): void {
         expect(card.currentZone).toBe("DON_ACTIVE");
         expect(after.playerZones[card.controller].donActive).toContain(id);
     } else {
-        expect(card.isRested).toBe(false);
+        expect(card.rested).toBe(false);
     }
 }
 
@@ -216,7 +216,7 @@ describe("execute operations", () => {
     describe("DRAW", () => {
         it("draws the evaluated amount into the effect controller's hand", () => {
             const { state, source } = board();
-            const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+            const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
@@ -233,7 +233,7 @@ describe("execute operations", () => {
         it("evaluates a COUNT amount against board state rather than reading a literal", () => {
             const ally = makeCharacterInstance({ controller: "p1", cardId: FILLER_CARD, currentZone: "CHARACTERS" });
             const { state, source } = board([ally]);
-            const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+            const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
             // two cards sit in CHARACTERS: the source and the ally
             const next = executeResolution(state, ctx, {
@@ -244,10 +244,10 @@ describe("execute operations", () => {
             expect(next.playerZones["p1"].hand).toHaveLength(2);
         });
 
-        // ctx.playerId, not the controller of whatever card happens to be drawn.
+        // ctx.controller, not the controller of whatever card happens to be drawn.
         it("draws for the effect's controller when both players hold decks", () => {
             const { state } = board();
-            const ctx = makeEffectContext({ playerId: "p2", instanceId: "card-does-not-matter" });
+            const ctx = makeEffectContext({ controller: "p2", sourceId: "card-does-not-matter" });
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
@@ -262,7 +262,7 @@ describe("execute operations", () => {
         // attribute wins, so effect-caused movement has to name its source.
         it("emits the draw with an EFFECT cause carrying the source instanceId", () => {
             const { state, source } = board();
-            const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+            const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
@@ -280,7 +280,7 @@ describe("execute operations", () => {
 
         it("is a no-op when the amount evaluates to 0", () => {
             const { state, source } = board();
-            const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+            const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
             const logLength = state.gameLog.length;
 
             const next = executeResolution(state, ctx, {
@@ -420,10 +420,10 @@ describe("execute operations", () => {
         // "Up to" with nothing chosen, in both shapes: null (no selection ever opened)
         // and [] (opened and closed empty). The executeOperation prompt test below
         // depends on the null case being a no-op.
-        it.each<[string[] | null]>([[null], [[]]])("choice with nothing selected (%j) changes nothing", (selected) => {
+        it.each<[string[] | null]>([[null], [[]]])("choice with nothing selected (%j) changes nothing", (targets) => {
             const board = restBoard([{ kind: "CHARACTER" }, { kind: "DON" }]);
 
-            const next = runRest(board, playerChoice(["CHARACTERS", "DON_ACTIVE"], [cardsLimit(2)]), selected);
+            const next = runRest(board, playerChoice(["CHARACTERS", "DON_ACTIVE"], [cardsLimit(2)]), targets);
 
             expect(next.instances).toEqual(board.state.instances);
             expect(next.playerZones).toEqual(board.state.playerZones);
@@ -501,7 +501,7 @@ describe("execute operations", () => {
     // loudly — a silently skipped operation looks like a resolved effect.
     it("throws for LOOK operations", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
         expect(() => executeResolution(state, ctx, {
             type: "LOOK",
@@ -512,14 +512,14 @@ describe("execute operations", () => {
 
     it("throws for ADD_TO_HAND operations", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
         expect(() => executeResolution(state, ctx, { type: "ADD_TO_HAND" })).toThrow();
     });
 
     it("throws for REORDER operations", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId });
 
         expect(() => executeResolution(state, ctx, {
             type: "REORDER",
@@ -533,7 +533,7 @@ describe("execute operations", () => {
     // cursor and clearing currentEffect belong to advanceEffect.
     it("leaves ctx.cursor and state.currentEffect untouched", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId, cursor: 0 });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId, cursor: 0 });
         const withEffectInFlight: GameState = { ...state, currentEffect: ctx };
 
         const next = executeResolution(withEffectInFlight, ctx, {
@@ -563,7 +563,7 @@ describe("executeOperation", () => {
 
     it("does not consume a once-per-turn use", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId, oncePerTurn: true });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId, oncePerTurn: true });
 
         const next = executeOperation(state, ctx, { type: "DRAW", amount: { kind: "LITERAL", value: 1 } });
 
@@ -577,30 +577,30 @@ describe("resolveTargets", () => {
 
     it("SELF_TARGET resolves to the effect's own card", () => {
         const board = makeTargetingBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: board.source });
 
-        expect(resolveTargets(board.state, ctx, selfTarget())).toEqual([board.source]);
+        expect(resolveTargets(board.state, ctx, selfTarget()).map(t => t.instanceId)).toEqual([board.source]);
     });
 
-    // CONTROLLER is context-dependent, so this also proves `self` comes from the
+    // CONTROLLER is context-dependent, so this also proves `controller` comes from the
     // effect context rather than from whoever controls the board.
     it("SELECTOR_TARGET resolves to every card the expression matches", () => {
         const board = makeTargetingBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: board.source });
 
         const targets = resolveTargets(board.state, ctx, selector(["CHARACTERS"], CONTROLLED_BY_OPPONENT));
 
-        expect(sortedIds(targets)).toEqual(sortedIds([board.oppLow, board.oppHigh]));
+        expect(sortedIds(targets.map(t => t.instanceId))).toEqual(sortedIds([board.oppLow, board.oppHigh]));
     });
 
-    // `selected` is authoritative: the picks were validated as they were made, so
+    // `targets` is authoritative: the picks were validated as they were made, so
     // resolution must not re-filter them. oppHigh fails this expression's filter and
     // still comes back — re-running the filter here would read a board that may have
     // moved on since the pick.
     it("PLAYER_CHOICE_TARGET resolves to the selection verbatim", () => {
         const board = makeTargetingBoard();
         const picks = [board.oppHigh, board.selfLow].map(id => captureSnapshot(board.state, id));
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: picks });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: board.source, targets: picks });
         const expression = playerChoice(["CHARACTERS"], [cardsLimit(2)], { filter: CONTROLLED_BY_SELF });
 
         expect(resolveTargets(board.state, ctx, expression)).toEqual(picks);
@@ -608,7 +608,7 @@ describe("resolveTargets", () => {
 
     it("PLAYER_CHOICE_TARGET with no selection resolves to nothing", () => {
         const board = makeTargetingBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: null });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: board.source, targets: null });
 
         expect(resolveTargets(board.state, ctx, playerChoice(["CHARACTERS"], [cardsLimit(1)]))).toEqual([]);
     });
@@ -619,11 +619,15 @@ describe("resolveTargets", () => {
 describe("groupAndOrderTargetsByPlayer", () => {
     beforeEach(() => resetIds());
 
+    // Targets are snapshots; the grouping must hand back the same objects it was given.
+    const snaps = (state: GameState, ids: string[]) => ids.map(id => captureSnapshot(state, id));
+
     it("all targets belong to one player", () => {
         const board = makeTargetingBoard();
+        const [selfLow, selfMid] = snaps(board.state, [board.selfLow, board.selfMid]);
 
-        expect(groupAndOrderTargetsByPlayer(board.state, [board.selfLow, board.selfMid])).toEqual([
-            { playerId: "p1", targets: [board.selfLow, board.selfMid] },
+        expect(groupAndOrderTargetsByPlayer(board.state, [selfLow, selfMid])).toEqual([
+            { playerId: "p1", targets: [selfLow, selfMid] },
         ]);
     });
 
@@ -631,10 +635,11 @@ describe("groupAndOrderTargetsByPlayer", () => {
     // the turn player's group first.
     it("some targets belong to both players", () => {
         const board = makeTargetingBoard();
+        const [oppLow, selfLow, oppHigh] = snaps(board.state, [board.oppLow, board.selfLow, board.oppHigh]);
 
-        expect(groupAndOrderTargetsByPlayer(board.state, [board.oppLow, board.selfLow, board.oppHigh])).toEqual([
-            { playerId: "p1", targets: [board.selfLow] },
-            { playerId: "p2", targets: [board.oppLow, board.oppHigh] },
+        expect(groupAndOrderTargetsByPlayer(board.state, [oppLow, selfLow, oppHigh])).toEqual([
+            { playerId: "p1", targets: [selfLow] },
+            { playerId: "p2", targets: [oppLow, oppHigh] },
         ]);
     });
 
@@ -643,10 +648,11 @@ describe("groupAndOrderTargetsByPlayer", () => {
     it("puts the turn player's group first when the turn player is p2", () => {
         const board = makeTargetingBoard();
         const state: GameState = { ...board.state, turnPlayerId: "p2" };
+        const [selfLow, oppLow] = snaps(state, [board.selfLow, board.oppLow]);
 
-        expect(groupAndOrderTargetsByPlayer(state, [board.selfLow, board.oppLow])).toEqual([
-            { playerId: "p2", targets: [board.oppLow] },
-            { playerId: "p1", targets: [board.selfLow] },
+        expect(groupAndOrderTargetsByPlayer(state, [selfLow, oppLow])).toEqual([
+            { playerId: "p2", targets: [oppLow] },
+            { playerId: "p1", targets: [selfLow] },
         ]);
     });
 
@@ -678,17 +684,17 @@ describe("consumeEffect", () => {
         return { state, source: source.instanceId, other: other.instanceId };
     }
 
-    // Every staged or queued effect, as "instanceId/effectId", across all frames.
+    // Every staged or queued effect, as "sourceId/effectId", across all frames.
     function pending(state: GameState): string[] {
         return [...state.effectQueue, state.stagingFrame]
             .flatMap(frame => Object.values(frame).flat())
-            .map(ctx => `${ctx.instanceId}/${ctx.effectId}`)
+            .map(ctx => `${ctx.sourceId}/${ctx.effectId}`)
             .sort();
     }
 
     it("effect used, appears in effectsUsedThisTurn", () => {
         const { state, source } = queueBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source, effectId: "e1", oncePerTurn: true });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source, effectId: "e1", oncePerTurn: true });
 
         const next = consumeEffect(state, ctx);
 
@@ -706,7 +712,7 @@ describe("consumeEffect", () => {
         state = stageEffect(state, "p1", other, "e1", []);
         state = commitEffectFrame(state);
         state = stageEffect(state, "p1", source, "e1", []);
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source, effectId: "e1", oncePerTurn: true });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source, effectId: "e1", oncePerTurn: true });
 
         const next = consumeEffect(state, ctx);
 
@@ -717,14 +723,14 @@ describe("consumeEffect", () => {
         let { state, source } = queueBoard();
         state = stageEffect(state, "p1", source, "e1", []);
         state = commitEffectFrame(state);
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source, effectId: "e1", oncePerTurn: false });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source, effectId: "e1", oncePerTurn: false });
 
         expect(consumeEffect(state, ctx)).toBe(state);
     });
 
     it("consuming the same use twice records it once", () => {
         const { state, source } = queueBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source, effectId: "e1", oncePerTurn: true });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source, effectId: "e1", oncePerTurn: true });
 
         const next = consumeEffect(consumeEffect(state, ctx), ctx);
 
@@ -735,7 +741,7 @@ describe("consumeEffect", () => {
     // twice to stand in for a two-step effect — still one recorded use.
     it("executeResolution consumes once per effect, not once per step", () => {
         const { state, source } = board();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: source.instanceId, effectId: "e1", oncePerTurn: true });
+        const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId, effectId: "e1", oncePerTurn: true });
         const draw = { type: "DRAW" as const, amount: { kind: "LITERAL" as const, value: 1 } };
 
         const next = executeResolution(executeResolution(state, ctx, draw), ctx, draw);
