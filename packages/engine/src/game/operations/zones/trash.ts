@@ -1,5 +1,5 @@
 import { InvalidActionError } from "../../../errors";
-import type { CardSnapshot, GameState, PlayerId, CardInstanceId, StackPosition, SignalCause, Zone } from "../../../types";
+import type { CardSnapshot, GameState, PlayerId, CardInstanceId, SignalCause, Zone } from "../../../types";
 import { emit } from "../../emitter";
 import { getCardInstance, getZoneArray, moveCard } from "../../mechanics";
 import { captureSnapshot } from "../../snapshot";

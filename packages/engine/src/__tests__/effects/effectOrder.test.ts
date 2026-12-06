@@ -46,7 +46,7 @@ beforeEach(() => {
 // one signal without needing to be the played card themselves.
 function drawOnAnyPlay(amount = 1) {
     return makeEffectDef({
-        activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "ANY" } } }],
+        activations: [{ signal: "CHARACTER_PLAYED", activeZone: ["CHARACTERS"], subjectMatch: { kind: "ANY_OF", filter: { kind: "ANY" } } }],
         steps: [makeDrawStep(amount)],
     });
 }
@@ -92,7 +92,6 @@ function stagedAt(state: GameState, playedId: CardInstanceId): GameState {
         subjects: [captureSnapshot(state, playedId)],
         controller: "p1",
         fromZone: "HAND",
-        toZone: "CHARACTERS",
         cause: { kind: "PLAYER" },
     }));
 }

@@ -1,6 +1,5 @@
 import { produce } from 'immer';
-import { BattleRecord, CardInstanceId, GameState } from "../../types";
-import { getCardInstance } from './helpers';
+import { BattleRecord, GameState } from "../../types";
 
 export function updateCurrentBattle(state: GameState, battle: BattleRecord): GameState {
     if (!battle) throw new Error(`Battle is set as null`);

@@ -1,9 +1,7 @@
-import type { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, StackPosition, Zone } from "../../../types";
-import { moveCard, getZoneArray, attachDon, detachDon, getCardInstance, setDecisionPoint } from "../../mechanics";
+import type { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, StackPosition, Zone } from "../../../types";
+import { moveCard, getZoneArray, getCardInstance } from "../../mechanics";
 import { emit } from "../../emitter";
 import { InvalidActionError } from "../../../errors";
-import { sendLifeToHand } from './hand';
-import { setGameEnd } from '../../mechanics/gameEnd';
 import { sendTopLifeToTrigger } from "./trigger";
 import { captureSnapshot } from "../../snapshot";
 

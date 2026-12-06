@@ -5,8 +5,7 @@ export const op13: Record<CardId, Record<EffectId, EffectDef>> = {
     // Izo — [On Play] Draw 2 cards.
     "OP13-041": {
         onPlay: {
-            activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
-            activeZone: "CHARACTERS",
+            activations: [{ signal: "CHARACTER_PLAYED", subjectMatch: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
             oncePerTurn: false,
             steps: [
                 { kind: "RESOLUTION", operation: { type: "DRAW", amount: { kind: "LITERAL", value: 2 } } },

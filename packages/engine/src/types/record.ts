@@ -1,5 +1,4 @@
 import type { GameAction } from './action';
-import type { GameState } from './state';
 import type { PlayerId, EndReason } from './primitives';
 import type { GameSeeds } from './state';
 import type { Nonce } from '../rng/seeds';

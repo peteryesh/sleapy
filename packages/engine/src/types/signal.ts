@@ -1,14 +1,10 @@
 import { CardFilter } from './expression';
 import type { CardSnapshot } from './card';
-import type { CardId, CardInstanceId, Attribute, CardClass, Color, PlayerId, Zone, EndReason, StackPosition, RevealedTo, Phase, BattleRecord } from './primitives';
+import type { CardInstanceId, PlayerId, Zone, StackPosition, RevealedTo, Phase, BattleRecord } from './primitives';
 
 // ============================================================
 // Shared Types
 // ============================================================
-export type PlayCause =
-    | { kind: "PLAYER" }
-    | { kind: "EFFECT"; sourceId: CardInstanceId }
-    | { kind: "RULE" };
 
 export type SignalCause =
     | { kind: "PLAYER" }
@@ -28,6 +24,17 @@ export type RemovalMethod =
 // ============================================================
 // Signals
 // ============================================================
+
+export type SignalType = GameSignal["type"];
+export type SignalCauseType = SignalCause["kind"];
+
+export type SignalOf<S extends SignalType> = Extract<GameSignal, { type: S }>;
+export type ActivationOf<S extends SignalType> = Extract<SignalActivation, { signal: S }>;
+export type OneOf<T> = T[];
+
+export type SubjectMatch =
+    | { kind: "ANY_OF"; filter: CardFilter }
+    | { kind: "ALL_OF"; filter: CardFilter };
 
 /**
  * SUBJECTS — the cards a signal is ABOUT, captured as of the instant immediately
@@ -72,9 +79,9 @@ export type GameSignal =
     // | { type: "LIFE_REORDERED"; controller: PlayerId; cause: SignalCause }
 
     // Card Plays
-    | { type: "CHARACTER_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; toZone: Zone; cause: PlayCause; }
-    | { type: "STAGE_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; toZone: Zone; cause: PlayCause; }
-    | { type: "EVENT_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; toZone: Zone; cause: PlayCause; }
+    | { type: "CHARACTER_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; cause: SignalCause; }
+    | { type: "STAGE_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; cause: SignalCause; }
+    | { type: "EVENT_PLAYED"; subjects: CardSnapshot[]; controller: PlayerId; fromZone: Zone; cause: SignalCause; }
 
     | { type: "CARD_REMOVED_FROM_FIELD"; subjects: CardSnapshot[]; controller: PlayerId; removalMethod: RemovalMethod; cause: SignalCause }
 
@@ -91,4 +98,12 @@ export type GameSignal =
     // Generic
     | { type: "CARD_REVEALED"; instanceId: CardInstanceId; controller: PlayerId; fromZone: Zone; revealedTo: RevealedTo; cause: SignalCause }
 
-export type SignalType = GameSignal["type"];
+type ListenerFields = { activeZone?: OneOf<Zone>; causeKind?: OneOf<SignalCauseType>; source?: CardFilter; };
+
+export type SignalActivation = ListenerFields & (
+    | { signal: "CARDS_SENT_TO_TRASH"; subjectMatch: SubjectMatch; fromZone?: OneOf<Zone>; }
+    
+    | { signal: "CHARACTER_PLAYED"; subjectMatch: SubjectMatch; fromZone?: OneOf<Zone>; }
+    
+    | { signal: "PHASE_CHANGED"; phase: OneOf<Phase>; }
+);

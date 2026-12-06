@@ -1,7 +1,6 @@
 
-import type { GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, StackPosition, Zone, PlayCause, Card, Phase, RemovalMethod } from "../../types";
+import type { GameState, PlayerId, SignalCause, CardInstanceId, StackPosition, RemovalMethod } from "../../types";
 import { moveCard, removeFromZone, getZoneArray, setActive, setRested, insertCardAtZoneIndex, setCardPlayedThisTurn, getCardInstance, setDecisionPoint } from "../mechanics";
-import { setPhase } from "../mechanics/turn";
 import { emit } from "../emitter";
 import { InvalidActionError } from "../../errors";
 import { donRest, donDetach } from './zones/don';
@@ -73,16 +72,19 @@ export function cardsRefresh(state: GameState, playerId: PlayerId): GameState {
  * @param signalCause - Cause of card being played
  * @return State with the card played to the appropriate zone
  */
-export function playCard(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: PlayCause): GameState {
+export function playCard(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: SignalCause): GameState {
+    if (signalCause.kind !== "PLAYER" && signalCause.kind !== "EFFECT" && signalCause.kind !== "RULE") {
+        throw new Error(`Invalid signal cause for playing card: ${signalCause.kind}`);
+    }
     const cardInstance = getCardInstance(state, instanceId);
     if (!(cardInstance.class === "CHARACTER" || cardInstance.class === "STAGE" || cardInstance.class === "EVENT")) {
         throw new InvalidActionError(`${instanceId} is not a playable instance`);
     }
-    const cost = calculateCost(state, instanceId);
-
+    
     // Card was played as a result of direct player action from hand
     // The right amount of DON must be rested by rule
     if (signalCause.kind === "PLAYER") {
+        const cost = calculateCost(state, instanceId);
         const activeDon = getZoneArray(state, playerId, "DON_ACTIVE");
         if (cardInstance.currentZone !== "HAND") throw new InvalidActionError(`${instanceId} cannot be played directly from ${cardInstance.currentZone}`);
         if (activeDon.length < cost) throw new InvalidActionError(`${instanceId} has a card cost greater than the amount of active DON`);
@@ -104,7 +106,7 @@ export function playCard(state: GameState, playerId: PlayerId, instanceId: CardI
     }
 }
 
-export function playCharacter(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: PlayCause): GameState {
+function playCharacter(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: SignalCause): GameState {
     const characterZone = getZoneArray(state, playerId, "CHARACTERS");
     const character = getCardInstance(state, instanceId);
     const originZone = character.currentZone;
@@ -118,10 +120,10 @@ export function playCharacter(state: GameState, playerId: PlayerId, instanceId: 
     // the subject's captured one.
     const subject = captureSnapshot(state, instanceId);
     state = moveCard(state, instanceId, "CHARACTERS", "BOTTOM");
-    return emit(state, { type: "CHARACTER_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, toZone: "CHARACTERS", cause: signalCause });
+    return emit(state, { type: "CHARACTER_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: signalCause });
 }
 
-export function playStage(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: PlayCause): GameState {
+function playStage(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: SignalCause): GameState {
     const stageZone = getZoneArray(state, playerId, "STAGE");
     const stage = getCardInstance(state, instanceId);
     const originZone = stage.currentZone;
@@ -132,7 +134,7 @@ export function playStage(state: GameState, playerId: PlayerId, instanceId: Card
     }
     const subject = captureSnapshot(state, instanceId);
     state = moveCard(state, instanceId, "STAGE", "TOP");
-    return emit(state, { type: "STAGE_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, toZone: "STAGE", cause: signalCause });
+    return emit(state, { type: "STAGE_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: signalCause });
 }
 
 export function displaceCard(state: GameState, playerId: PlayerId, playedCardId: CardInstanceId, replacedId: CardInstanceId): GameState {
@@ -160,15 +162,15 @@ export function displaceCard(state: GameState, playerId: PlayerId, playedCardId:
     state = insertCardAtZoneIndex(state, playedCardId, playZoneName, replaceIndex);
 
     if (playZoneName === "CHARACTERS") {
-        state = emit(state, { type: "CHARACTER_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, toZone: "CHARACTERS", cause: { kind: "PLAYER" } });
+        state = emit(state, { type: "CHARACTER_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: { kind: "PLAYER" } });
     }
     if (playZoneName === "STAGE") {
-        state = emit(state, { type: "STAGE_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, toZone: "STAGE", cause: { kind: "PLAYER" } });
+        state = emit(state, { type: "STAGE_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: { kind: "PLAYER" } });
     }
     return state;
 }
 
-export function playEvent(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: PlayCause) {
+function playEvent(state: GameState, playerId: PlayerId, instanceId: CardInstanceId, signalCause: SignalCause) {
     const event = getCardInstance(state, instanceId);
     if (event.class !== "EVENT") throw new InvalidActionError(`${instanceId} is not an event card instance`);
     
@@ -183,7 +185,7 @@ export function playEvent(state: GameState, playerId: PlayerId, instanceId: Card
     const subject = captureSnapshot(state, instanceId);
     state = moveCard(state, instanceId, "TRASH", "TOP");
     state = emit(state, { type: "CARDS_SENT_TO_TRASH", subjects: [subject], fromZone: originZone, controller: playerId, cause: signalCause });
-    return emit(state, { type: "EVENT_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, toZone: "TRASH", cause: signalCause });
+    return emit(state, { type: "EVENT_PLAYED", subjects: [subject], controller: playerId, fromZone: originZone, cause: signalCause });
 }
 
 

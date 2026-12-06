@@ -233,8 +233,7 @@ export function placeCard(
 // while it sits on the field, and does nothing. Override only the part under test.
 export function makeEffectDef(overrides: Partial<EffectDef> = {}): EffectDef {
     return {
-        activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
-        activeZone: "CHARACTERS",
+        activations: [{ signal: "CHARACTER_PLAYED", subjectMatch: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
         oncePerTurn: false,
         steps: [],
         ...overrides,

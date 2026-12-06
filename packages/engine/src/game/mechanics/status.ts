@@ -1,9 +1,7 @@
 import { produce } from 'immer';
 import { GameState } from '../../types/state';
-import { CardInstanceId, PlayerId, Zone, StackPosition, Phase } from '../../types/primitives';
-import { CHARACTERS_MAX, LEADER_MAX, STAGE_MAX } from '../constants';
-import { DonInstance } from '../../types/card';
-import { getCardInstance, getZoneArray } from './helpers';
+import { CardInstanceId } from '../../types/primitives';
+import { getCardInstance } from './helpers';
 
 /**
  * Set card as active

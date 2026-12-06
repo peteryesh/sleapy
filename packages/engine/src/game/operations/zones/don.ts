@@ -1,4 +1,4 @@
-import { GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, StackPosition, Zone, CardInstance } from "../../../types";
+import { GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, Zone, CardInstance } from "../../../types";
 import { moveCard, getZoneArray, attachDon, detachDon } from "../../mechanics";
 import { emit } from "../../emitter";
 import { InvalidActionError } from "../../../errors";

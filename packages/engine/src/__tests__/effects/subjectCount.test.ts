@@ -47,14 +47,14 @@ function listenerDef(): Record<string, CardDef> {
         LISTENER_CARD,
         {
             [EFFECT_ID]: {
-                activation: [{
+                activations: [{
                     signal: "CARDS_SENT_TO_TRASH",
-                    subject: { kind: "ANY_OF", filter: { kind: "CONTROLLER", controller: "SELF" } },
+                    activeZone: ["CHARACTERS"],
+                    subjectMatch: { kind: "ANY_OF", filter: { kind: "CONTROLLER", controller: "SELF" } },
                     causeKind: ["EFFECT"],
                     source: { kind: "TYPE", cardType: "Navy" },
                     fromZone: ["HAND"],
                 }],
-                activeZone: "CHARACTERS",
                 oncePerTurn: false,
                 steps: [
                     { kind: "RESOLUTION", operation: { type: "DRAW", amount: { kind: "SUBJECT_COUNT" } } },

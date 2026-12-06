@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { produce } from "immer";
 import { captureSnapshot } from "../../game/snapshot";
-import { playCharacter, removeCardsFromField } from "../../game/operations/cards";
+import { playCard, removeCardsFromField } from "../../game/operations/cards";
 import { calculatePower } from "../../game/calculations";
 import { attachDon } from "../../game/mechanics";
 import { assertValidGameState } from "../invariants";
@@ -189,7 +189,7 @@ describe("last-known information", () => {
         });
         state = produce(state, draft => { draft.turnPlayerId = SELF; });
 
-        const after = playCharacter(state, SELF, c.instanceId, { kind: "PLAYER" });
+        const after = playCard(state, SELF, c.instanceId, { kind: "PLAYER" });
 
         const played = after.gameLog.find(
             entry => entry.kind === "SIGNAL" && entry.signal.type === "CHARACTER_PLAYED",

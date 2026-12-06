@@ -1,5 +1,4 @@
-import { GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, StackPosition, Zone, PlayCause, Card, Phase } from "../../types";
-import { moveCard, removeFromZone, getZoneArray, setActive, setRested, insertCardAtZoneIndex } from "../mechanics";
+import { GameState, PlayerId, SignalCause, CardInstanceId } from "../../types";
 import { emit } from "../emitter";
 import { InvalidActionError } from "../../errors";
 import { sendHandToTrash } from './zones/trash';
@@ -7,7 +6,7 @@ import { cardsSetRested, removeCardsFromField } from './cards';
 import { calculatePower, calculateCounter } from '../calculations';
 import { takeDamage } from './zones/life';
 import { logCurrentBattleForTurn, removeCurrentBattle, updateCurrentBattle } from '../mechanics/combat';
-import { enterBattleResolutionPhase, enterCounterPhase } from './phase';
+import {  enterCounterPhase } from './phase';
 import { getCardInstance } from "../mechanics";
 
 export function declareAttack(state: GameState, playerId: PlayerId, attackerId: CardInstanceId, defenderId: CardInstanceId): GameState {

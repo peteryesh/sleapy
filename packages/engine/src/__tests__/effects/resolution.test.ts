@@ -36,6 +36,7 @@ import type { CardInstance } from "../../types/card";
 import type { PlayerId, Zone } from "../../types/primitives";
 import type { TargetExpression } from "../../types/expression";
 import { assertValidGameState } from "../invariants";
+import { captureSnapshot } from "../../game/snapshot";
 
 // Phase 1.B — executeResolution + evalContextOf.
 //
@@ -171,14 +172,17 @@ function restBoard(specs: RestSpec[] = []): { state: GameState; source: string; 
 
 // REST as executeOperation runs it, with the effect parked on the board's source.
 // executeOperation skips the target prompt, so a PLAYER_CHOICE_TARGET reads exactly
-// the `selected` injected here. The result is checked against the invariants: a DON
-// rest is a zone move, which is where a hand-rolled implementation breaks them.
+// the `selected` injected here. Tests name the picks by id; they are captured as
+// snapshots against the board, the way applyChooseTarget records a pick. The result
+// is checked against the invariants: a DON rest is a zone move, which is where a
+// hand-rolled implementation breaks them.
 function runRest(
     board: ReturnType<typeof restBoard>,
     target: TargetExpression,
     selected: string[] | null = null,
 ): GameState {
-    const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected });
+    const snapshots = selected?.map(id => captureSnapshot(board.state, id)) ?? null;
+    const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: snapshots });
     const next = executeOperation({ ...board.state, currentEffect: ctx }, ctx, { type: "REST", target });
     assertValidGameState(next);
     return next;
@@ -595,10 +599,11 @@ describe("resolveTargets", () => {
     // moved on since the pick.
     it("PLAYER_CHOICE_TARGET resolves to the selection verbatim", () => {
         const board = makeTargetingBoard();
-        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: [board.oppHigh, board.selfLow] });
+        const picks = [board.oppHigh, board.selfLow].map(id => captureSnapshot(board.state, id));
+        const ctx = makeEffectContext({ playerId: "p1", instanceId: board.source, selected: picks });
         const expression = playerChoice(["CHARACTERS"], [cardsLimit(2)], { filter: CONTROLLED_BY_SELF });
 
-        expect(resolveTargets(board.state, ctx, expression)).toEqual([board.oppHigh, board.selfLow]);
+        expect(resolveTargets(board.state, ctx, expression)).toEqual(picks);
     });
 
     it("PLAYER_CHOICE_TARGET with no selection resolves to nothing", () => {

@@ -1,8 +1,9 @@
 import type { GameState } from '../../types/state';
 import type { GameAction } from '../../types/action';
 import { InvalidActionError } from '../../errors';
-import { playCard, donAttach, declareAttack, declareBlocker, playCounter, sendTriggerToHand, sendTriggerToTrash, enterWhenAttackingPhase, enterEndOfTurnPhase, enterOnOpponentAttackPhase, enterCounterPhase, enterBattleResolutionPhase, enterBlockerPhase, enterRefreshPhase, enterMainPhase, resolveBattle, enterStartOfTurnPhase, displaceCard } from '../operations';
+import { playCard, donAttach, declareAttack, declareBlocker, playCounter, sendTriggerToHand, sendTriggerToTrash, enterEndOfTurnPhase, enterCounterPhase, enterBattleResolutionPhase, enterBlockerPhase, resolveBattle, displaceCard } from '../operations';
 import { getZoneArray, promoteEffect, pushSelectedTarget, selectQueuedEffect } from '../mechanics';
+import { captureSnapshot } from '../snapshot';
 
 
 // Play card from hand
@@ -87,6 +88,6 @@ export function applyChooseNextEffect(state: GameState, action: Extract<GameActi
 
 export function applyChooseTarget(state: GameState, action: Extract<GameAction, { type: "CHOOSE_TARGET" }>): GameState {
     // add target to the current effect context selected
-    state = pushSelectedTarget(state, action.instanceId);
+    state = pushSelectedTarget(state, captureSnapshot(state, action.instanceId));
     return state;
 }

@@ -1,6 +1,6 @@
 import { produce } from "immer";
 import { CardInstanceId, CardSnapshot, EffectContext, EffectId, GameState, PlayerId, UsedEffect } from "../../types";
-import { getCardDef, getCardInstance } from "./helpers";
+import { getCardDef } from "./helpers";
 
 // Builds the effect in its FINAL shape at staging. There is no lighter intermediate
 // form to promote from later — see the note on EffectContext for why the reference
@@ -109,11 +109,11 @@ export function advanceEffectCursor(state: GameState): GameState {
     });
 }
 
-export function pushSelectedTarget(state: GameState, instanceId: CardInstanceId): GameState {
+export function pushSelectedTarget(state: GameState, snapshot: CardSnapshot): GameState {
     return produce(state, draft => {
         if (!draft.currentEffect) throw new Error(`Cannot push a selected target with no current effect`);
         if (!draft.currentEffect.selected) draft.currentEffect.selected = [];
-        draft.currentEffect.selected.push(instanceId);
+        draft.currentEffect.selected.push(snapshot);
     });
 }
 

@@ -4,7 +4,8 @@ import { createTestState, makeCharacterInstance, makeEffectDef, makeDrawStep, pl
 import type { GameState } from "../../types/state";
 import type { GameSignal } from "../../types/signal";
 import type { CardInstance } from "../../types/card";
-import type { EffectDef, EffectId, SignalActivation, SubjectMatch } from "../../types/effect";
+import type { EffectDef, EffectId } from "../../types/effect";
+import type { SignalActivation, SubjectMatch } from "../../types/signal";
 import type { CardInstanceId, Color, Phase, PlayerId, Zone } from "../../types/primitives";
 import { captureSnapshot } from "../../game/snapshot";
 
@@ -82,7 +83,6 @@ function playedSignal(state: GameState, instanceId: CardInstanceId, controller: 
         subjects: [captureSnapshot(state, instanceId)],
         controller,
         fromZone: "HAND",
-        toZone: "CHARACTERS",
         cause: { kind: "PLAYER" },
     };
 }
@@ -151,9 +151,10 @@ describe("staging gates", () => {
         const { state, listener } = boardWithListener(
             {
                 [EFFECT_ID]: makeEffectDef({
-                    activation: [{
+                    activations: [{
                         signal: "CHARACTER_PLAYED",
-                        subject: {
+                        activeZone: ["CHARACTERS"],
+                        subjectMatch: {
                             kind: "ANY_OF",
                             filter: {
                                 kind: "AND",
@@ -180,7 +181,7 @@ describe("staging gates", () => {
     it("does not stage when no activation entry matches the signal type", () => {
         const { state, listener } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
+                activations: [{ signal: "CHARACTER_PLAYED", subjectMatch: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -190,7 +191,6 @@ describe("staging gates", () => {
             subjects: [captureSnapshot(state, listener.instanceId)],
             controller: "p1",
             fromZone: "HAND",
-            toZone: "STAGE",
             cause: { kind: "PLAYER" },
         });
 
@@ -201,9 +201,9 @@ describe("staging gates", () => {
     it("stages once when two activation entries match the same signal", () => {
         const { state, listener } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [
-                    { signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "THIS" } } },
-                    { signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "ANY" } } },
+                activations: [
+                    { signal: "CHARACTER_PLAYED", subjectMatch: { kind: "ANY_OF", filter: { kind: "THIS" } } },
+                    { signal: "CHARACTER_PLAYED", activeZone: ["CHARACTERS"], subjectMatch: { kind: "ANY_OF", filter: { kind: "ANY" } } },
                 ],
                 steps: [makeDrawStep(1)],
             }),
@@ -235,7 +235,7 @@ describe("activation gates on signal fields", () => {
         narrowing: Pick<SignalActivation, "causeKind" | "source">,
     ): Record<EffectId, EffectDef> => ({
         [EFFECT_ID]: makeEffectDef({
-            activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "ANY" } }, ...narrowing }],
+            activations: [{ signal: "CHARACTER_PLAYED", activeZone: ["CHARACTERS"], subjectMatch: { kind: "ANY_OF", filter: { kind: "ANY" } }, ...narrowing }],
             steps: [makeDrawStep(1)],
         }),
     });
@@ -301,7 +301,7 @@ describe("activation gates on signal fields", () => {
     it("stages when the origin zone is listed", () => {
         const { state, listener } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "ANY" } }, fromZone: ["HAND"] }],
+                activations: [{ signal: "CHARACTER_PLAYED", activeZone: ["CHARACTERS"], subjectMatch: { kind: "ANY_OF", filter: { kind: "ANY" } }, fromZone: ["HAND"] }],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -314,7 +314,7 @@ describe("activation gates on signal fields", () => {
     it("does not stage when the origin zone is not listed", () => {
         const { state, listener } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "CHARACTER_PLAYED", subject: { kind: "ANY_OF", filter: { kind: "ANY" } }, fromZone: ["TRASH"] }],
+                activations: [{ signal: "CHARACTER_PLAYED", activeZone: ["CHARACTERS"], subjectMatch: { kind: "ANY_OF", filter: { kind: "ANY" } }, fromZone: ["TRASH"] }],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -337,7 +337,7 @@ describe("subject-less activation", () => {
     it("stages a phase-keyed effect, which carries no subjects", () => {
         const { state } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "PHASE_CHANGED", phase: ["WHEN_ATTACKING"] }],
+                activations: [{ signal: "PHASE_CHANGED", activeZone: ["CHARACTERS"], phase: ["WHEN_ATTACKING"] }],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -352,7 +352,7 @@ describe("subject-less activation", () => {
     it("does not stage when a different phase is entered", () => {
         const { state } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "PHASE_CHANGED", phase: ["WHEN_ATTACKING"] }],
+                activations: [{ signal: "PHASE_CHANGED", activeZone: ["CHARACTERS"], phase: ["WHEN_ATTACKING"] }],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -370,7 +370,7 @@ describe("subject-less activation", () => {
     it("throws when an effect listens for a role-shaped signal", () => {
         const { state } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "ATTACK_DECLARED" }],
+                activations: [{ signal: "ATTACK_DECLARED", activeZone: ["CHARACTERS"] } as unknown as SignalActivation],
                 steps: [makeDrawStep(1)],
             }),
         });
@@ -400,7 +400,7 @@ describe("SubjectMatch quantifiers", () => {
     function boardWithTrashListener(subject: SubjectMatch) {
         const { state: base, listener } = boardWithListener({
             [EFFECT_ID]: makeEffectDef({
-                activation: [{ signal: "CARDS_SENT_TO_TRASH", subject } as SignalActivation],
+                activations: [{ signal: "CARDS_SENT_TO_TRASH", activeZone: ["CHARACTERS"], subjectMatch: subject }],
                 steps: [makeDrawStep(1)],
             }),
         });

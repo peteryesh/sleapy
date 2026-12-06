@@ -2,7 +2,7 @@ import type { CardInstanceId, DecisionPoint, EffectContext, EffectOperation, Eva
 import { evalAmountExpression, evalTargetExpression } from "../../evaluator";
 import { cardsDraw } from "../operations";
 import { decrementCapacity, isValidSelection, targetOf } from "./selection";
-import { clearSelectedTargets, getCardInstance, setDecisionPoint, getPlayersInTurnOrder, getCardDef, markEffectUsed, removeQueuedEffects } from "../mechanics";
+import { getCardInstance, setDecisionPoint, getPlayersInTurnOrder, markEffectUsed, removeQueuedEffects } from "../mechanics";
 
 // Translates "whose effect is resolving" into the two things the expression
 // evaluators need: `self` answers "whose side" (CONTROLLER filters, and who acts
