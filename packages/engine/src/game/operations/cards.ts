@@ -151,14 +151,14 @@ export function displaceCard(state: GameState, playerId: PlayerId, playedInstanc
     const zone = getZoneArray(state, playerId, playZoneName);
     if (playZoneName === "CHARACTERS" && zone.length < CHARACTERS_MAX) throw new InvalidActionError(`Attempting to replace character ${replacedId} while the character zone is not full`);
     if (playZoneName === "STAGE" && zone.length < STAGE_MAX) throw new InvalidActionError(`Attempting to replace stage ${replacedId} while the stage zone is not full`);
+    
+    const subject = captureSnapshot(state, playedInstanceId);
+    const originZone = subject.zoneAtCapture;
+    if (!originZone) throw new InvalidActionError(`${playedInstanceId} does not have a current zone`);
     const replaceIndex = zone.indexOf(replacedId);
     
-    state = _removeCardFromField(state, playerId, replacedId, "DISPLACE", "TOP", { kind: "RULE" });
-
-    const originZone = playedCard.currentZone;
-    if (!originZone) throw new InvalidActionError(`${playedInstanceId} does not have a current zone`);
-    const subject = captureSnapshot(state, playedInstanceId);
-    state = removeFromZone(state, playedInstanceId);
+    state = _removeCardFromField(state, playerId, replacedId, "DISPLACE", "TOP", { kind: "RULE" }); // remove card being replaced from the field
+    state = removeFromZone(state, playedInstanceId); // removes from origin zone, required because we are forcibly inserting the card into the character zone at an index
     state = insertCardAtZoneIndex(state, playedInstanceId, playZoneName, replaceIndex);
 
     if (playZoneName === "CHARACTERS") {

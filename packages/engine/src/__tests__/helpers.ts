@@ -1,10 +1,14 @@
+import { expect } from "vitest";
 import { produce } from "immer";
 import type { GameState, PlayerZones } from "../types/state";
-import type { CardInstance, CardDef } from "../types/card";
+import type { CardInstance, CardDef, CardSnapshot } from "../types/card";
+import type { FrameOf } from "../types/operationFrame";
 import type { CardId, CardInstanceId, PlayerId, Zone } from "../types/primitives";
 import type { EffectContext, EffectDef, EffectId, EffectStep } from "../types/effect";
 import type { CardFilter, CardStatType, EvalContext, Side, TargetExpression, TargetLimit } from "../types/expression";
 import { getZoneArray } from "../game/mechanics/helpers";
+import { captureSnapshot } from "../game/snapshot";
+import { executeOperation } from "../operator";
 import { assertValidGameState } from "./invariants";
 
 function emptyZones(): PlayerZones {
@@ -92,6 +96,7 @@ export function createTestState(
         currentEffect: null,
         effectQueue: [],
         stagingFrame: Object.fromEntries(players.map(id => [id, []])),
+        operationStack: [],
         statusEffects: [],
         gameLog: [],
         winner: null,
@@ -567,3 +572,70 @@ export function sortedIds(ids: CardInstanceId[]): CardInstanceId[] {
 
 export const CONTROLLED_BY_SELF: CardFilter = { kind: "CONTROLLER", side: "SELF" };
 export const CONTROLLED_BY_OPPONENT: CardFilter = { kind: "CONTROLLER", side: "OPPONENT" };
+
+// ---------------------------------------------------------------------------
+// Operation fixtures
+// ---------------------------------------------------------------------------
+//
+// Shared by the operation tests. Three levels, each with its own entry point:
+//   request  — push*(...)               asserts on the frame it pushed
+//   handler  — the handler, called directly with a frame, asserts on { state, result }
+//   executor — executeOperation / runStack, asserts on pop order and binding
+
+export type ZoneCounts = { deck?: number; hand?: number };
+
+// Both players get a non-empty deck by default. The emitter declares DECKOUT the
+// moment ANY player's deck is empty, so a board with an empty p2 deck ends the game on
+// the first signal of a p1 operation. Ask for an empty deck explicitly when that is
+// the case under test. Cards are created deck first, then hand, in index order, so
+// deck[0] is the top of the deck.
+export function makeZoneState(counts: Partial<Record<PlayerId, ZoneCounts>> = {}): GameState {
+    const instances: CardInstance[] = [];
+    for (const player of ["p1", "p2"] as const) {
+        const { deck = 5, hand = 0 } = counts[player] ?? {};
+        for (let i = 0; i < deck; i++) instances.push(makeCharacterInstance({ controller: player, currentZone: "DECK" }));
+        for (let i = 0; i < hand; i++) instances.push(makeCharacterInstance({ controller: player, currentZone: "HAND" }));
+    }
+    return createTestState(
+        ["p1", "p2"],
+        Object.fromEntries(instances.map(instance => [instance.instanceId, instance])),
+        zonesFromInstances(instances),
+    );
+}
+
+export function drawFrame(overrides: Partial<FrameOf<"DRAW">> = {}): FrameOf<"DRAW"> {
+    return { type: "DRAW", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+}
+
+// The operation's own promise about where a card ended up: in this zone, in no other
+// zone of either player, and the instance agrees. Fails with the list of zones that
+// actually hold the card, which reads better than a bare toContain.
+export function expectOnlyIn(state: GameState, instanceId: CardInstanceId, player: PlayerId, zone: Zone): void {
+    const holders: string[] = [];
+    for (const [playerId, zones] of Object.entries(state.playerZones)) {
+        for (const [key, ids] of Object.entries(zones) as [string, CardInstanceId[]][]) {
+            if (ids.includes(instanceId)) holders.push(`${playerId}.${key}`);
+        }
+    }
+    expect(holders).toEqual([`${player}.${ZONE_KEYS[zone]}`]);
+    expect(state.instances[instanceId].currentZone).toBe(zone);
+}
+
+// What an operation should report for these ids: snapshots taken from the board
+// BEFORE the operation ran. Pass the pre-operation state.
+export function snapshotsOf(state: GameState, ids: CardInstanceId[]): CardSnapshot[] {
+    return ids.map(id => captureSnapshot(state, id));
+}
+
+// Drains the operation stack the way the conductor does, one frame per call, and
+// nothing else — no effect stepping, no phases. Stops at a decision point, so a frame
+// that pauses for a player is visible to the test rather than stepped past. maxSteps
+// turns a runaway expansion into a failure instead of a hang.
+export function runStack(state: GameState, maxSteps = 100): GameState {
+    let steps = 0;
+    while (state.operationStack.length > 0 && !state.decisionPoint) {
+        if (++steps > maxSteps) throw new Error(`runStack: stack did not drain in ${maxSteps} steps`);
+        state = executeOperation(state);
+    }
+    return state;
+}

@@ -1,20 +1,17 @@
-import { InvalidActionError } from "../../../errors";
-import { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, Zone, StackPosition } from "../../../types";
+import { EngineError, InvalidActionError } from "../../../errors";
+import { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, Zone, StackPosition, FrameOf } from "../../../types";
 import { emit } from "../../emitter";
-import { getCardInstance, getZoneArray, moveCard } from "../../mechanics";
+import { getCardInstance, getZoneArray, moveCard, pushOperationFrame } from "../../mechanics";
 import { captureSnapshot } from "../../snapshot";
 
 
-export function _cardsMoveToHand(state: GameState, playerId: PlayerId, instanceIds: CardInstanceId[], fromZone: Zone, signalCause: SignalCause): GameState {
-    const subjects: CardSnapshot[] = [];
-    for (const id of instanceIds) {
+export function _cardsMoveToHand(state: GameState, playerId: PlayerId, subjects: CardSnapshot[], fromZone: Zone, signalCause: SignalCause): GameState {
+    for (const subject of subjects) {
+        const id = subject.instanceId;
         const zone = getZoneArray(state, playerId, fromZone);
+        if (!subject.instanceId) throw new InvalidActionError(`Card subject ${subject.instanceId} has no cardId`);
         if (!zone.includes(id)) throw new InvalidActionError(`${id} not found in zone ${fromZone} of player ${playerId}`);
-        const card = getCardInstance(state, id);
-        if (card.class === "DON" || card.class === "LEADER") throw new InvalidActionError(`${id} has a card class of ${card.class} cannot be added to hand`);
-        // Before the move: a character bounced off the field reads base stats once it
-        // is in hand, so the on-field power is only recoverable from here.
-        subjects.push(captureSnapshot(state, id));
+        if (subject.class === "DON" || subject.class === "LEADER") throw new InvalidActionError(`${id} has a card class of ${subject.class} cannot be added to hand`);
         state = moveCard(state, id, "HAND", "TOP");
     }
     return emit(state, { type: "CARDS_SENT_TO_HAND", subjects: subjects, fromZone: fromZone, controller: playerId, cause: signalCause });
@@ -29,20 +26,25 @@ export function _cardsMoveToHand(state: GameState, playerId: PlayerId, instanceI
  * @param signalCause - Reason for drawing cards (game rule or card effect)
  * @returns Game state with cards drawn from the deck and placed into the target player's hand
  */
-export function cardsDraw(state: GameState, playerId: PlayerId, count: number, signalCause: SignalCause): GameState {
-    const cardsToDraw = [];
-    // get all card ids to draw or until there are none left
-    const deck = getZoneArray(state, playerId, "DECK");
-    for (let i = 0; i < count; i++) {
-        if (!deck[i]) break;
-        cardsToDraw.push(deck[i]);
-    }
-    if (cardsToDraw.length === 0) return state;
-    return _cardsMoveToHand(state, playerId, cardsToDraw, "DECK", signalCause);
+export function pushDrawCards(state: GameState, playerId: PlayerId, count: number, cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, { type: "DRAW", playerId, count, cause, bind });
+}
+
+export const drawCards = (state: GameState, frame: FrameOf<"DRAW">) => {
+    const count = frame.remaining ?? frame.count;
+    if (count < 0 || frame.count < 0) throw new EngineError(`Cannot draw a negative number of cards: ${count}`);
+    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot draw a non-integer number of cards: ${count}`);
+    const deck = getZoneArray(state, frame.playerId, "DECK");
+    const requested = deck.slice(0, frame.count).map(id => captureSnapshot(state, id));
+    const applied = count <= frame.count ? requested.slice(0, count) : deck.slice(0, count).map(id => captureSnapshot(state, id));
+    if (applied.length === 0) return { state, result: { requested, applied } };
+    state = _cardsMoveToHand(state, frame.playerId, applied, "DECK", frame.cause);
+    state = emit(state, {type: "CARDS_DRAWN", subjects: applied, controller: frame.playerId, cause: frame.cause});
+    return { state, result: { requested, applied } };
 }
 
 export function sendTrashToHand(state: GameState, playerId: PlayerId, instanceIds: CardInstanceId[], signalCause: SignalCause): GameState {
-    return _cardsMoveToHand(state, playerId, instanceIds, "TRASH", signalCause);
+    return _cardsMoveToHand(state, playerId, instanceIds.map(id => captureSnapshot(state, id)), "TRASH", signalCause);
 }
 
 // Meant to send a single card from life to hand (top or bottom)
@@ -51,5 +53,5 @@ export function sendLifeToHand(state: GameState, playerId: PlayerId, lifePositio
     const lifeCardId = lifePosition === "TOP" ? lifeZone[0] : lifeZone.at(-1);
     if (!lifeCardId) return state;
 
-    return _cardsMoveToHand(state, playerId, [lifeCardId], "LIFE", signalCause);
+    return _cardsMoveToHand(state, playerId, [captureSnapshot(state, lifeCardId)], "LIFE", signalCause);
 }

@@ -19,7 +19,7 @@ import type { CardInstanceId, PlayerId } from "../../types/primitives";
 //
 //   PLAY_CARD -> moveCard -> emit(CHARACTER_PLAYED) -> staging gate -> EffectContext
 //   -> commitEffectFrame -> effectQueue -> promoteEffect -> currentEffect
-//   -> advanceEffect -> executeResolution(DRAW) -> cardsDraw -> cursor off the end
+//   -> advanceEffect -> executeResolution(DRAW) -> pushDrawCards -> cursor off the end
 //   -> currentEffect null -> MAIN_ACTION
 //
 // The units are covered in staging/resolution/stepper.test.ts. What is covered

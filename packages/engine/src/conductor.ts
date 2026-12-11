@@ -1,9 +1,10 @@
 import type { GameState } from './types/state';
 import { setPlayerLife, shuffleDeck } from './game/actions/start';
-import { commitEffectFrame, getCardInstance, promoteEffect, removeCurrentFrame, removeDecisionPoint, setDecisionPoint, setGameEnd } from './game/mechanics';
+import { commitEffectFrame, getCardInstance, peekOperationFrame, popOperationFrame, promoteEffect, removeCurrentFrame, removeDecisionPoint, setDecisionPoint, setGameEnd } from './game/mechanics';
 import { advanceEffect } from './game/effects';
-import { enterStartGamePhase, cardsDraw, enterStartOfTurnPhase, setStartTurnState, enterRefreshPhase, enterDrawPhase, enterMainPhase, enterOnOpponentAttackPhase, enterBlockerPhase, enterCounterPhase, enterBattleResolutionPhase, enterWhenAttackingPhase } from './game/operations';
+import { enterStartGamePhase, pushDrawCards, enterStartOfTurnPhase, setStartTurnState, enterRefreshPhase, enterDrawPhase, enterMainPhase, enterOnOpponentAttackPhase, enterBlockerPhase, enterCounterPhase, enterBattleResolutionPhase, enterWhenAttackingPhase } from './game/operations';
 import { OPENING_HAND_SIZE } from './game/constants';
+import { executeOperation } from './operator';
 
 export function advance(state: GameState): GameState {
     let s = state;
@@ -12,6 +13,10 @@ export function advance(state: GameState): GameState {
 }
 
 function step(state: GameState): GameState {
+    if (state.operationStack.length > 0) {
+        return executeOperation(state);
+    }
+
     // A promoted effect runs to completion before anything else is considered —
     // ahead of the Trigger mechanic and ahead of committing a new staging frame.
     if (state.currentEffect !== null) {
@@ -69,7 +74,7 @@ function step(state: GameState): GameState {
                 // deal starting hand, this is the only point that start game and empty hand will be true
                 if (state.playerZones[playerId].hand.length <= 0) {
                     state = shuffleDeck(state, playerId);
-                    state = cardsDraw(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+                    state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
                 }
                 // return if any player has not made mulligan decision
                 if (state.setup.mulligan[playerId] === "PENDING") {

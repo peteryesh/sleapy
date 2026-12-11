@@ -5,6 +5,7 @@ import { EffectFrame, StatusEffectDef, EffectContext } from './effect';
 import type { EffectId } from './effect';
 import { LogEntry } from './record';
 import { TargetExpression } from './expression';
+import { OperationFrame } from './operationFrame';
 
 // One consumed [Once Per Turn] use: this effect, on this card instance.
 export type UsedEffect = { instanceId: CardInstanceId; effectId: EffectId };
@@ -77,32 +78,33 @@ export interface GameState {
     definitions: Record<CardId, CardDef>; // card definitions, loaded at game start and immutable
     instances: Record<CardInstanceId, CardInstance>; // Card instances for all players
     playerZones: Record<PlayerId, PlayerZones>; // Card zones for each player, keeps the card locations
-
+    
     // Turn and Phase
     turnOrder: PlayerId[];
     turn: number;
     turnPlayerId: PlayerId;
     phase: Phase;
 
-    // Turn Tracking
-    cardsPlayedThisTurn: CardInstanceId[]; // used for tracking same-turn played effects and eligible attackers
-    // Effects used this turn, UNIQUE per (instanceId, effectId) — markEffectUsed is
-    // idempotent. If an effect ever needs "used N times this turn", add a count to
-    // UsedEffect rather than allowing duplicates. Pairs, not a string key, so ids are
-    // never encoded/parsed.
-    effectsUsedThisTurn: UsedEffect[];
-    battlesThisTurn: BattleRecord[]; // used for tracking multiple attacks with the same character and same-turn attack effects
-    
-    currentBattle: BattleRecord | null;
-
-    // Always needs to be cleared after action and set before state is returned
+    // Player Decisions
     decisionPoint: DecisionPoint | null; // Set when player decision is required to advance game state
+    
+    // Operations
+    operationStack: OperationFrame[];
 
     // Effects
     currentEffect: EffectContext | null;  // the currently resolving effect, if any
     effectQueue: EffectFrame[];
     stagingFrame: EffectFrame;
 
+    // Turn Tracking
+    cardsPlayedThisTurn: CardInstanceId[];
+    effectsUsedThisTurn: UsedEffect[];
+
+    // Battle
+    currentBattle: BattleRecord | null;
+    battlesThisTurn: BattleRecord[]; // used for tracking multiple attacks with the same character and same-turn attack effects
+
+    // Status Effects
     statusEffects: StatusEffectDef[];
 
     // Game Outcome

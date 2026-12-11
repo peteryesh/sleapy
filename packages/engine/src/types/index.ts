@@ -6,3 +6,4 @@ export * from './action';
 export * from './state';
 export * from './expression';
 export * from './effect';
+export * from './operationFrame';

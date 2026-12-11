@@ -5,6 +5,20 @@ export class InvalidActionError extends Error {
     }
 }
 
+export class EngineError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'EngineError';
+    }
+}
+
+export class DefinitionError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'DefinitionError';
+    }
+}
+
 /**
  * Exhaustiveness check for a discriminated union.
  *

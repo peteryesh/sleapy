@@ -1,5 +1,5 @@
 import { produce } from "immer";
-import { CardInstanceId, CardSnapshot, EffectContext, EffectId, GameState, PlayerId, UsedEffect } from "../../types";
+import { CardInstanceId, CardSnapshot, EffectContext, EffectId, GameState, OperationResult, PlayerId, UsedEffect } from "../../types";
 import { getCardDef } from "./helpers";
 
 // Builds the effect in its FINAL shape at staging. There is no lighter intermediate
@@ -59,6 +59,7 @@ export function removeCurrentFrame(state: GameState): GameState {
 // whenever one card staged two effects.
 export function promoteEffect(state: GameState, effectContext: EffectContext): GameState {
     if (!state.effectQueue[0]) throw new Error(`No effect frame found in the queue`);
+    if (state.operationStack.length > 0) throw new Error(`Cannot promote an effect while an operation is in progress`);
     const playerId = effectContext.controller;
     const idx = state.effectQueue[0][playerId].indexOf(effectContext);
     if (idx < 0) throw new Error(`Effect ${effectContext.effectId} on ${effectContext.sourceId} is not in the current frame for ${playerId}`);
@@ -121,6 +122,13 @@ export function clearTargets(state: GameState) {
     return produce(state, draft => {
         if (!draft.currentEffect) throw new Error(`No effect context to clear`);
         draft.currentEffect.targets = null;
+    });
+}
+
+export function bindLocal(state: GameState, name: string, value: OperationResult): GameState {
+    return produce(state, draft => {
+        if (!draft.currentEffect) throw new Error(`No effect context to bind local ${name}`);
+        draft.currentEffect.locals[name] = value;
     });
 }
 

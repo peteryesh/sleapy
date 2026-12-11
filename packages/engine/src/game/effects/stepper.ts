@@ -14,8 +14,6 @@ import { executeResolution } from "./resolution";
 export function advanceEffect(state: GameState): GameState {
     const effectContext = state.currentEffect;
     if (!effectContext) throw new Error(`advanceEffect called with no current effect`);
-
-    // An effect with no steps at all, or one already parked past its last step.
     if (effectContext.cursor >= effectContext.steps.length) {
         return clearCurrentEffect(state);
     }
@@ -39,12 +37,6 @@ export function advanceEffect(state: GameState): GameState {
     }
     state = advanceEffectCursor(state);
     state = clearTargets(state);
-
-    // The call that runs the last step is also the call that terminates — no
-    // extra round trip through the conductor just to notice the list ran out.
-    const advanced = state.currentEffect;
-    if (!advanced || advanced.cursor >= advanced.steps.length) {
-        return clearCurrentEffect(state);
-    }
+    
     return state;
 }

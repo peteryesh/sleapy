@@ -277,7 +277,7 @@ copy of a board you could still read. Concretely, `_removeCardFromField` detache
 *before* it emits, so `CARD_REMOVED_FROM_FIELD` is already lossy for computed power
 today — pre-capture fixes that and post-capture cannot.
 
-Capture is **not** "head of the operation" — `cardsDraw` knows a count, not which
+Capture is **not** "head of the operation" — `pushDrawCards` knows a count, not which
 instances, so there is no subject set to snapshot until the deck has been read.
 Head-of-operation is where the *prevention* hook goes (milestone 6b); the two are
 different positions and fusing them breaks the draw case.

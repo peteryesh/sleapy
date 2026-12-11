@@ -95,5 +95,5 @@ export function decrementCapacity(state: GameState, target: CardSnapshot, limit:
 }
 
 export function targetOf(operation: EffectOperation): TargetExpression | null {
-    return "target" in operation && operation.target ? operation.target : null;
+    return "targetExpression" in operation && operation.targetExpression ? operation.targetExpression : null;
 }

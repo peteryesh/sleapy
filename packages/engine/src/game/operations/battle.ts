@@ -11,7 +11,6 @@ import { getCardInstance } from "../mechanics";
 
 export function declareAttack(state: GameState, playerId: PlayerId, attackerId: CardInstanceId, defenderId: CardInstanceId): GameState {
     if (state.currentBattle) throw new InvalidActionError(`Attempting to declare an attack when a battle is taking place`);
-    state = updateCurrentBattle(state, {attackerId: attackerId, defenderId: defenderId, counter: 0});
     const attacker = getCardInstance(state, attackerId);
     const defender = getCardInstance(state, defenderId);
     if (attacker.controller !== playerId) throw new InvalidActionError(`Player ${playerId} does not control attacker ${attackerId}`);
@@ -23,10 +22,11 @@ export function declareAttack(state: GameState, playerId: PlayerId, attackerId: 
     if (attacker.rested) throw new InvalidActionError(`${attackerId} is rested and cannot declare an attack`);
     // STATUS EFFECT: Rush, character rush
     if (state.cardsPlayedThisTurn.includes(attackerId)) throw new InvalidActionError(`${attackerId} was played this turn and does not have rush`)
-    // STATUS EFFECT: Need a check here for if a status effect is applied to the card that restricts its ability to attack
+        // STATUS EFFECT: Need a check here for if a status effect is applied to the card that restricts its ability to attack
     if (defender.currentZone !== "CHARACTERS" && defender.currentZone !== "LEADER") throw new InvalidActionError(`Defender ${defenderId} is not in the CHARACTERS zone`);
     // STATUS EFFECT: If the defender is standing, need to check if a status effect allows to attack active characters
     if (defender.class === "CHARACTER" && !defender.rested) throw new InvalidActionError(`${defenderId} is an active character and ${attackerId} does not have the ability to attack active characters`);
+    state = updateCurrentBattle(state, {attackerId: attackerId, defenderId: defenderId, counter: 0});
     state = cardsSetRested(state, playerId, [attackerId], { kind: "RULE" });
     return emit(state, { type: "ATTACK_DECLARED", attackerId, defenderId, controller: playerId, cause: { kind: "PLAYER" } });
 
@@ -38,11 +38,11 @@ export function declareBlocker(state: GameState, playerId: PlayerId, blockerId: 
     const prevDefenderId = battle.defenderId;
     if (!prevDefenderId) throw new InvalidActionError(`No previous defender, battle is corrupt`);
     const blocker = getCardInstance(state, blockerId);
-    state = updateCurrentBattle(state, {...battle, defenderId: blockerId});
     if (blocker.controller !== playerId) throw new InvalidActionError(`Player ${playerId} does not control new target ${blockerId}`);
     // STATUS EFFECT: cannot block, cannot rest
     if (blocker.currentZone !== "CHARACTERS" && blocker.currentZone !== "LEADER") throw new InvalidActionError(`Blocker ${blockerId} is not in the CHARACTERS zone`);
     if (blocker.rested) throw new InvalidActionError(`${blockerId} is rested and cannot block`);
+    state = updateCurrentBattle(state, {...battle, defenderId: blockerId});
     state = cardsSetRested(state, playerId, [blockerId], { kind: "RULE" });
     state = emit(state, { type: "BLOCKER_DECLARED", blockerId, attackerId: battle.attackerId, prevDefenderId: prevDefenderId, controller: playerId, cause: { kind: "PLAYER" } });
     return enterCounterPhase(state);
@@ -54,9 +54,9 @@ export function redirectAttack(state: GameState, playerId: PlayerId, newTargetId
     const prevDefenderId = battle.defenderId;
     if (!prevDefenderId) throw new InvalidActionError(`No previous defender, battle is corrupt`);
     const newTarget = getCardInstance(state, newTargetId);
-    state = updateCurrentBattle(state, {...battle, defenderId: newTargetId});
     if (newTarget.controller !== playerId) throw new InvalidActionError(`Player ${playerId} does not control new target ${newTargetId}`);
     if (newTarget.currentZone !== "CHARACTERS" && newTarget.currentZone !== "LEADER") throw new InvalidActionError(`New target ${newTargetId} is not in the CHARACTERS zone`);
+    state = updateCurrentBattle(state, {...battle, defenderId: newTargetId});
     return emit(state, { type: "ATTACK_REDIRECTED", attackerId: battle.attackerId, fromDefenderId: prevDefenderId, toDefenderId: newTargetId, cause: signalCause });
 }
 
@@ -80,9 +80,9 @@ export function resolveBattle(state: GameState): GameState {
     const defender = getCardInstance(state, battle.defenderId);
     if (attacker.class !== "LEADER" && attacker.class !== "CHARACTER") throw new InvalidActionError(`Not a valid attacker, current battle is corrupt`);
     if (defender.class !== "LEADER" && defender.class !== "CHARACTER") throw new InvalidActionError(`Not a valid defender, current battle is corrupt`);
-    state = removeCurrentBattle(state);
     const attackerPower = calculatePower(state, battle.attackerId);
     const defenderPower = calculatePower(state, battle.defenderId);
+    state = removeCurrentBattle(state);
     if (attackerPower >= defenderPower + battle.counter) {
         // leader hit
         // STATUS EFFECT: if attacker has banish, send life to trash and do not deal damage

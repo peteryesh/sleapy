@@ -61,7 +61,8 @@ const ACTIVATION_MATCHERS: { [S in SignalType]: ActivationMatcher<S> } = {
     BLOCKER_DECLARED: notImplemented("BLOCKER_DECLARED"),
     COUNTER_PLAYED: notImplemented("COUNTER_PLAYED"),
     BATTLE_RESOLVED: notImplemented("BATTLE_RESOLVED"),
-    CARD_REVEALED: notImplemented("CARD_REVEALED"),
+    CARDS_REVEALED: notImplemented("CARDS_REVEALED"),
+    CARDS_DRAWN: notImplemented("CARDS_DRAWN"),
 };
 
 // generic function to check if a signal field matches one of the accepted values in the activation

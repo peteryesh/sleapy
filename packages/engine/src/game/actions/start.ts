@@ -6,7 +6,7 @@ import { shuffle } from '../../rng/rng';
 import { getZoneArray, setMulliganChoice } from '../mechanics';
 import { InvalidActionError } from '../../errors';
 import { OPENING_HAND_SIZE } from '../constants';
-import { enterStartGamePhase, cardsDraw, sendHandToDeck, sendTopDeckToLife } from '../operations';
+import { enterStartGamePhase, pushDrawCards, sendHandToDeck, sendTopDeckToLife } from '../operations';
 import { getCardDef } from '../mechanics';
 
 export function applySelectFirstPlayer(state: GameState, action: Extract<GameAction, { type: "SELECT_FIRST_PLAYER" }>): GameState {
@@ -29,7 +29,7 @@ export function applySelectFirstPlayer(state: GameState, action: Extract<GameAct
 
     for (const playerId of state.turnOrder) {
         state = shuffleDeck(state, playerId);
-        state = cardsDraw(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+        state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
     }
     return state;
 }
@@ -54,7 +54,7 @@ export function applyMulligan(state: GameState, action: Extract<GameAction, { ty
     
     // Reshuffle and draw new hand
     state = shuffleDeck(state, playerId);
-    state = cardsDraw(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+    state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
     return state;
 }
 

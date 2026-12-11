@@ -6,3 +6,4 @@ export * from './decisions';
 export * from './gameEnd';
 export * from './turn';
 export * from './effects';
+export * from './opStack';

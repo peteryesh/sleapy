@@ -209,7 +209,7 @@ export function validate(state: GameState, action: GameAction): string | null {
             if (currentEffectStep.operation.target === null || currentEffectStep.operation.target === undefined) {
                 return `No target definition in operation`;
             }
-            if (currentEffectStep.operation.target.kind !== "PLAYER_CHOICE_TARGET") {
+            if ("targetExpression" in currentEffectStep.operation && currentEffectStep.operation.targetExpression.kind !== "PLAYER_CHOICE_TARGET") {
                 return `Requires PLAYER_CHOICE_TARGET to select targets`;
             }
             const decisionPoint = state.decisionPoint;

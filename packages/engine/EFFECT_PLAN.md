@@ -53,7 +53,7 @@ through `validate`. Termination is already "zero candidates", the ceiling is alr
    - **Empty binding = no-op.** "K.O. 1" against an empty board must fizzle, not crash.
      `removeCardsFromField` already returns early on `[]` (corrected 2026-11-15).
 9. ~~**Return `{ state, outcome }`** from the new arms (shape decision 1) so `PriorActionResolved` /
-   `bind` have something to read later. Don't retrofit `cardsDraw`.~~ ⚠️ **Dropped 2026-11-15** —
+   `bind` have something to read later. Don't retrofit `pushDrawCards`.~~ ⚠️ **Dropped 2026-11-15** —
    operations stay atomic; see "Replacement protocol and step state".
 10. **Author real cards in `src/cards/`**: one SELECTOR ("rest all opponent Characters"), one CHOICE
     ("K.O. up to 1 opponent Character with cost 3 or less"), tested through `reducer` against the
@@ -179,7 +179,7 @@ throw.** It is the one failure in this loop that produces no error message, so t
 Working end to end:
 
 - **The On-Play draw slice.** `reducer(state, PLAY_CARD)` runs staging → commit → promotion →
-  `advanceEffect` → `executeResolution` → `cardsDraw` → `MAIN_ACTION` in one call. Two real cards
+  `advanceEffect` → `executeResolution` → `pushDrawCards` → `MAIN_ACTION` in one call. Two real cards
   (`OP04-045`, `OP13-041`) in `src/cards/`, tested against the real registry.
 - **The subject channel** (milestone 1). Snapshots captured pre-mutation, carried on the signal,
   filtered by `SubjectMatch`, stored on the `EffectContext`, read by `SUBJECT_COUNT`.
@@ -244,7 +244,7 @@ both boards must be grouped by `getCardInstance(state, id).controller` and appli
 
 1. **New targeted operations return `{ state, outcome }`**, not bare `GameState`. Justified without any
    replacement in the picture by `PriorActionResolved` (*"K.O. 1 Character. If you do, draw 1"*, 28 cards)
-   and by `bind`, which writes exactly that value. Don't retrofit `cardsDraw` and friends.
+   and by `bind`, which writes exactly that value. Don't retrofit `pushDrawCards` and friends.
 2. **`selected` holds the resolved binding for ALL target kinds**, not only `PLAYER_CHOICE_TARGET` —
    "target all" is the same as clicking every target. Makes `selected` mean "the binding this step
    operates on" rather than "what the player clicked", which is the more useful invariant and the one
@@ -603,7 +603,7 @@ could still read. Surveyed against the real signal union:
   post-buff power, which the live board has at emit. `CARDS_RESTED` carrying `rested: false` reads
   oddly against a past-tense name, but nothing queries it — the signal type already carries the fact.
 
-**Not "head of the operation".** `cardsDraw` knows a count, not which instances, so there is no
+**Not "head of the operation".** `pushDrawCards` knows a count, not which instances, so there is no
 subject set to snapshot until the deck has been read. Head-of-operation is where the *prevention*
 hook goes (6b) — a different position, and fusing the two breaks the draw case.
 

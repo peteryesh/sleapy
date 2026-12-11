@@ -2,6 +2,7 @@ import type { CardInstanceId, PlayerId, Zone, Keyword, StackPosition, LifeOrient
 import type { SignalActivation } from './signal';
 import type { CardSnapshot } from './card';
 import type { CardFilter, Condition, AmountExpression, TargetExpression } from './expression';
+import { OperationResult } from './operationFrame';
 
 export type EffectId = string;
 
@@ -24,7 +25,7 @@ export type EffectContext = {
     subjects: CardSnapshot[];
     cursor: number;
     targets: CardSnapshot[] | null; // the resolved targets of the current step, snapshotted before its operation; null when no step has resolved targets
-    locals: Record<string, CardSnapshot[]>;
+    locals: Record<string, OperationResult>;
 }
 
 export type EffectFrame = Record<PlayerId, EffectContext[]>;
@@ -35,7 +36,6 @@ export type EffectStep =
     | ResolutionStep;
 
 interface BaseStep {
-    bind?: string;
     label?: string;
 }
 
@@ -59,24 +59,25 @@ export type CostOperation = Extract<EffectOperation, { type: typeof COST_OPERATI
 
 const COST_OPERATIONS = [
     "REST", "TRASH", "ADD_TO_HAND", "RETURN_DON", "LIFE_TO_HAND", "LIFE_TRASH", "LIFE_FLIP"
-]
+] as const satisfies readonly EffectOperation["type"][];
 
-export type EffectOperation =
+export type EffectOperation = (
     // Procedural game operations
     | { type: "REORDER"; from: "LOOK"; to: Zone; toPos: StackPosition }
     | { type: "LOOK"; from: Zone; fromPos?: StackPosition; amount: AmountExpression }
     | { type: "DRAW"; amount: AmountExpression }
     // Operations that are able to be used as a cost for effect
-    | { type: "ADD_TO_HAND"; target?: TargetExpression; reveal?: boolean }
-    | { type: "REST"; target: TargetExpression }
-    | { type: "TRASH"; target: TargetExpression }
-    | { type: "KO"; target: TargetExpression }
-    | { type: "RETURN_DON"; target: TargetExpression }
+    | { type: "ADD_TO_HAND"; targetExpression: TargetExpression; reveal?: boolean }
+    | { type: "REST"; targetExpression: TargetExpression }
+    | { type: "TRASH"; targetExpression: TargetExpression }
+    | { type: "KO"; targetExpression: TargetExpression }
+    | { type: "RETURN_DON"; targetExpression: TargetExpression }
     | { type: "LIFE_TO_HAND"; amount: AmountExpression; lifePos: StackPosition }
     | { type: "LIFE_TRASH"; amount: AmountExpression; lifePos: StackPosition }
     | { type: "LIFE_FLIP"; amount: AmountExpression; lifePos: StackPosition; orientation: LifeOrientation }
+) & { bind?: string };
 
-export type TargetedOperation = Extract<EffectOperation, { target?: TargetExpression }>;
+export type TargetedOperation = Extract<EffectOperation, { targetExpression: TargetExpression }>;
 
 
 // export type EffectValue =

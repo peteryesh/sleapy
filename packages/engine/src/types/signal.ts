@@ -51,6 +51,7 @@ export type SubjectMatch =
  * emitter.ts is the shrinking shim over the remainder.
  */
 export type GameSignal =
+    | { type: "CARDS_DRAWN"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
     // Card Movement
     | { type: "CARDS_SENT_TO_TRASH"; subjects: CardSnapshot[]; fromZone: Zone; controller: PlayerId; cause: SignalCause }
     | { type: "CARDS_SENT_TO_HAND"; subjects: CardSnapshot[]; fromZone: Zone; controller: PlayerId; cause: SignalCause }
@@ -96,7 +97,7 @@ export type GameSignal =
     | { type: "BATTLE_RESOLVED"; battle: BattleRecord; attackerPower: number; defenderPower: number; outcome: "HIT" | "FAIL"; cause: SignalCause }
 
     // Generic
-    | { type: "CARD_REVEALED"; instanceId: CardInstanceId; controller: PlayerId; fromZone: Zone; revealedTo: Side; cause: SignalCause }
+    | { type: "CARDS_REVEALED"; instanceId: CardInstanceId[]; controller: PlayerId; fromZone: Zone; revealedTo: Side; cause: SignalCause }
 
 type ListenerFields = { activeZone?: OneOf<Zone>; causeKind?: OneOf<SignalCauseType>; source?: CardFilter; };
 

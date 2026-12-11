@@ -6,7 +6,7 @@ import { InvalidActionError } from '../../errors';
 import { donAdd, donRefresh } from './zones/don';
 import { setNextActivePlayer, incrementTurn, resetBattleStateForTurn, resetCardsPlayedThisTurn, resetEffectsUsedThisTurn } from '../mechanics/turn';
 import { cardsRefresh } from './cards';
-import { cardsDraw } from './zones/hand';
+import { pushDrawCards } from './zones/hand';
 
 // Main turn phases
 export function enterStartGamePhase(state: GameState): GameState {
@@ -52,7 +52,7 @@ export function enterDrawPhase(state: GameState): GameState {
     state = setPhase(state, nextPhase);
     state = emit(state, { type: "PHASE_CHANGED", prevPhase, nextPhase, cause: { kind: "RULE" } });
     if (state.turn > 1) {
-        state = cardsDraw(state, state.turnPlayerId, 1, { kind: "RULE" });
+        state = pushDrawCards(state, state.turnPlayerId, 1, { kind: "RULE" });
         state = donAdd(state, state.turnPlayerId, 2, false, { kind: "RULE" });
     }
     else {

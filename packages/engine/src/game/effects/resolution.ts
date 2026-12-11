@@ -1,6 +1,6 @@
 import type { CardSnapshot, DecisionPoint, EffectContext, EffectOperation, EvalContext, GameState, PlayerId, TargetExpression } from "../../types";
 import { evalAmountExpression, evalTargetExpression } from "../../evaluator";
-import { cardsDraw } from "../operations";
+import { pushDrawCards } from "../operations";
 import { decrementCapacity, isValidSelection, targetOf } from "./selection";
 import { getCardInstance, setDecisionPoint, getPlayersInTurnOrder, markEffectUsed, removeQueuedEffects } from "../mechanics";
 import { captureSnapshot } from "../snapshot";
@@ -52,22 +52,22 @@ export function executeResolution(state: GameState, effectContext: EffectContext
     // mark this effect as used this turn for this player
     // if "once per turn" then check for all instances queued and remove them
     state = consumeEffect(state, effectContext);
-    return executeOperation(state, effectContext, operation);
+    return resolveOperation(state, effectContext, operation);
 }
 
-export function executeOperation(state: GameState, effectContext: EffectContext, operation: EffectOperation): GameState {
+export function resolveOperation(state: GameState, effectContext: EffectContext, operation: EffectOperation): GameState {
     const evalContext = evalContextOf(effectContext);
     switch (operation.type) {
         case "DRAW": {
             const amount = evalAmountExpression(state, evalContext, operation.amount);
             // EFFECT, not RULE — emit reads cause.sourceId to attribute wins, so
             // movement caused by an effect has to name the card that caused it.
-            state = cardsDraw(state, evalContext.controller, amount, { kind: "EFFECT", sourceId: effectContext.sourceId });
+            state = pushDrawCards(state, evalContext.controller, amount, { kind: "EFFECT", sourceId: effectContext.sourceId });
             break;
         }
         case "REST":
             // get target list from resolveTargets
-            const targets = resolveTargets(state, effectContext, operation.target);
+            const targets = resolveTargets(state, effectContext, operation.targetExpression);
             // pass the targets to the restCards verb
             break;
         case "ADD_TO_HAND":
