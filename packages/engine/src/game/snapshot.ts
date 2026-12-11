@@ -35,6 +35,7 @@ export function captureSnapshot(state: GameState, instanceId: CardInstanceId): C
             rested: card.rested,
             flipped: null,
             attachedDon: [],
+            attachedTo: card.attachedTo,
             power: null,
             basePower: null,
             cost: null,
@@ -70,6 +71,7 @@ export function captureSnapshot(state: GameState, instanceId: CardInstanceId): C
         // Copied, not aliased — a snapshot that shares an array with live state is
         // not a snapshot.
         attachedDon: "attachedDon" in card ? [...card.attachedDon] : [],
+        attachedTo: null,
         power: hasPower ? calculatePower(state, instanceId) : null,
         basePower: hasPower ? Number(def.power) : null,
         cost: hasCost ? calculateCost(state, instanceId) : null,

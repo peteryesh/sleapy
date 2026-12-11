@@ -3,7 +3,7 @@ import type { GameState, PlayerId, SignalCause, CardInstanceId, StackPosition, R
 import { moveCard, removeFromZone, getZoneArray, setActive, setRested, insertCardAtZoneIndex, setCardPlayedThisTurn, getCardInstance, setDecisionPoint } from "../mechanics";
 import { emit } from "../emitter";
 import { InvalidActionError } from "../../errors";
-import { donRest, donDetach } from './zones/don';
+import { pushDonRest, donDetach } from './zones/don';
 import { CHARACTERS_MAX, STAGE_MAX } from '../constants';
 import { calculateCost } from '../calculations';
 import { captureSnapshot } from '../snapshot';
@@ -88,7 +88,7 @@ export function playCard(state: GameState, playerId: PlayerId, instanceId: CardI
         const activeDon = getZoneArray(state, playerId, "DON_ACTIVE");
         if (cardInstance.currentZone !== "HAND") throw new InvalidActionError(`${instanceId} cannot be played directly from ${cardInstance.currentZone}`);
         if (activeDon.length < cost) throw new InvalidActionError(`${instanceId} has a card cost greater than the amount of active DON`);
-        state = donRest(state, playerId, cost, { kind: "RULE" });
+        state = pushDonRest(state, playerId, cost, { kind: "RULE" });
     }
 
     // Set card as played this turn

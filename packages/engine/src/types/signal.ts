@@ -65,10 +65,10 @@ export type GameSignal =
     | { type: "CARDS_RESTED"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause}
 
     // DON!!
-    | { type: "DON_ADDED"; instanceIds: CardInstanceId[]; rested: boolean; controller: PlayerId; cause: SignalCause }
-    | { type: "DON_RESTED"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
-    | { type: "DON_SET_ACTIVE"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
-    | { type: "DON_RETURNED"; instanceIds: CardInstanceId[]; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_ADDED"; subjects: CardSnapshot[]; rested: boolean; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_RESTED"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_SET_ACTIVE"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_RETURNED"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
     | { type: "DON_ATTACHED"; instanceIds: CardInstanceId[]; destinationId: CardInstanceId; controller: PlayerId; cause: SignalCause }
     | { type: "DON_DETACHED"; instanceIds: CardInstanceId[]; originId: CardInstanceId, controller: PlayerId; cause: SignalCause }
 

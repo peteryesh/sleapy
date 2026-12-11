@@ -132,7 +132,7 @@ export interface CardSnapshot {
     /** null for classes with no flipped state (DON, LEADER). */
     flipped: boolean | null;
     attachedDon: CardInstanceId[];
-
+    attachedTo: CardInstanceId | null
     /**
      * Stats in both forms, because `CardFilter` asks for both — COST/POWER/COUNTER
      * each carry a `base` flag. Base is not simply the printed value: an effect can

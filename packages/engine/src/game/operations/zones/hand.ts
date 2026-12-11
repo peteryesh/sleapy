@@ -33,7 +33,7 @@ export function pushDrawCards(state: GameState, playerId: PlayerId, count: numbe
 export const drawCards = (state: GameState, frame: FrameOf<"DRAW">) => {
     const count = frame.remaining ?? frame.count;
     if (count < 0 || frame.count < 0) throw new EngineError(`Cannot draw a negative number of cards: ${count}`);
-    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot draw a non-integer number of cards: ${count}`);
+    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot draw a non-integer number of cards`);
     const deck = getZoneArray(state, frame.playerId, "DECK");
     const requested = deck.slice(0, frame.count).map(id => captureSnapshot(state, id));
     const applied = count <= frame.count ? requested.slice(0, count) : deck.slice(0, count).map(id => captureSnapshot(state, id));

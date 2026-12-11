@@ -582,19 +582,24 @@ export const CONTROLLED_BY_OPPONENT: CardFilter = { kind: "CONTROLLER", side: "O
 //   handler  — the handler, called directly with a frame, asserts on { state, result }
 //   executor — executeOperation / runStack, asserts on pop order and binding
 
-export type ZoneCounts = { deck?: number; hand?: number };
+export type ZoneCounts = { deck?: number; hand?: number; donDeck?: number; donActive?: number; donRested?: number };
 
 // Both players get a non-empty deck by default. The emitter declares DECKOUT the
 // moment ANY player's deck is empty, so a board with an empty p2 deck ends the game on
 // the first signal of a p1 operation. Ask for an empty deck explicitly when that is
-// the case under test. Cards are created deck first, then hand, in index order, so
-// deck[0] is the top of the deck.
+// the case under test. DON zones default to empty.
+//
+// Within each zone, cards are created in index order, so deck[0] / donDeck[0] is the
+// top. Zones are filled in the order: deck, hand, donDeck, donActive, donRested.
 export function makeZoneState(counts: Partial<Record<PlayerId, ZoneCounts>> = {}): GameState {
     const instances: CardInstance[] = [];
     for (const player of ["p1", "p2"] as const) {
-        const { deck = 5, hand = 0 } = counts[player] ?? {};
+        const { deck = 5, hand = 0, donDeck = 0, donActive = 0, donRested = 0 } = counts[player] ?? {};
         for (let i = 0; i < deck; i++) instances.push(makeCharacterInstance({ controller: player, currentZone: "DECK" }));
         for (let i = 0; i < hand; i++) instances.push(makeCharacterInstance({ controller: player, currentZone: "HAND" }));
+        for (let i = 0; i < donDeck; i++) instances.push(makeDonInstance({ controller: player, currentZone: "DON_DECK" }));
+        for (let i = 0; i < donActive; i++) instances.push(makeDonInstance({ controller: player, currentZone: "DON_ACTIVE" }));
+        for (let i = 0; i < donRested; i++) instances.push(makeDonInstance({ controller: player, currentZone: "DON_RESTED" }));
     }
     return createTestState(
         ["p1", "p2"],
@@ -605,6 +610,22 @@ export function makeZoneState(counts: Partial<Record<PlayerId, ZoneCounts>> = {}
 
 export function drawFrame(overrides: Partial<FrameOf<"DRAW">> = {}): FrameOf<"DRAW"> {
     return { type: "DRAW", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+}
+
+export function donAddFrame(overrides: Partial<FrameOf<"DON_ADD">> = {}): FrameOf<"DON_ADD"> {
+    return { type: "DON_ADD", playerId: "p1", count: 1, rested: false, cause: { kind: "RULE" }, ...overrides };
+}
+
+export function donRestFrame(overrides: Partial<FrameOf<"DON_REST">> = {}): FrameOf<"DON_REST"> {
+    return { type: "DON_REST", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+}
+
+export function donSetActiveFrame(overrides: Partial<FrameOf<"DON_SET_ACTIVE">> = {}): FrameOf<"DON_SET_ACTIVE"> {
+    return { type: "DON_SET_ACTIVE", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+}
+
+export function donReturnFrame(overrides: Partial<FrameOf<"DON_RETURN">> = {}): FrameOf<"DON_RETURN"> {
+    return { type: "DON_RETURN", playerId: "p1", donIds: [], cause: { kind: "RULE" }, ...overrides };
 }
 
 // The operation's own promise about where a card ended up: in this zone, in no other

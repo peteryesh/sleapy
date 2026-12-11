@@ -14,6 +14,7 @@ export function assertValidGameState(state: GameState): void {
     assertValidCardZones(state);
     assertCurrentZoneConsistency(state);
     assertDonAttachmentConsistency(state);
+    assertDonRestedConsistency(state);
     assertControllerZoneConsistency(state);
 }
 
@@ -117,6 +118,21 @@ export function assertDonAttachmentConsistency(state: GameState): void {
             if (!target.attachedDon.includes(instance.instanceId)) {
                 throw new Error(`DON "${instance.instanceId}" has attachedTo "${instance.attachedTo}" but is not in that card's attachedDon`);
             }
+        }
+    }
+}
+
+// Every DON in DON_RESTED is flagged rested, and every DON in DON_ACTIVE is not. The flag
+// and the zone are two records of one fact; moveCard keeps them in step, and a DON that
+// disagrees would pass every other check.
+export function assertDonRestedConsistency(state: GameState): void {
+    for (const instance of Object.values(state.instances)) {
+        if (instance.class !== "DON") continue;
+        if (instance.currentZone === "DON_RESTED" && !instance.rested) {
+            throw new Error(`DON "${instance.instanceId}" is in DON_RESTED but is not flagged rested`);
+        }
+        if (instance.currentZone === "DON_ACTIVE" && instance.rested) {
+            throw new Error(`DON "${instance.instanceId}" is in DON_ACTIVE but is flagged rested`);
         }
     }
 }

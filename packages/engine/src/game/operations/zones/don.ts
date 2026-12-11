@@ -1,102 +1,100 @@
-import { GameState, PlayerId, SignalCause, CardInstanceId, DonInstance, Zone, CardInstance } from "../../../types";
-import { moveCard, getZoneArray, attachDon, detachDon } from "../../mechanics";
+import { GameState, PlayerId, SignalCause, CardSnapshot, CardInstanceId, DonInstance, Zone, CardInstance, FrameOf } from "../../../types";
+import { moveCard, getZoneArray, attachDon, detachDon, pushOperationFrame } from "../../mechanics";
 import { emit } from "../../emitter";
-import { InvalidActionError } from "../../../errors";
+import { EngineError, InvalidActionError } from "../../../errors";
 import { getCardInstance } from "../../mechanics";
+import { captureSnapshot } from "../../snapshot";
+import { DON_DECK_SIZE } from "../../constants";
 
-/**
- * Adds one or more DON to a player's active or rested DON cards.
- * @param state - Game state
- * @param playerId - Player to add DON for
- * @param count - Number of DON to add
- * @param rested - Add DON as rested if true, add as active if false
- * @param signalCause - Reason for adding DON (game rule or card effect)
- * @returns Game state with the DON added to the correct active or rested zone
- */
-export function donAdd(state: GameState, playerId: PlayerId, count: number, rested: boolean, signalCause: SignalCause): GameState {
-    if (count < 0) throw new InvalidActionError(`Cannot request to add a negative amount of don`);
-    const donAdded = [];
-    for (let i = 0; i < count; i++) {
-        const topDon = getZoneArray(state, playerId, "DON_DECK")[0];
-        if (!topDon) break;
-        donAdded.push(topDon);
-
-        const donLocation = rested ? "DON_RESTED" : "DON_ACTIVE";
-        state = moveCard(state, topDon, donLocation, "TOP");
-    }
-    if (donAdded.length === 0) return state;
-
-    return emit(state, { type: "DON_ADDED", instanceIds: donAdded, rested: rested, controller: playerId, cause: signalCause });
+export function pushDonAdd(state: GameState, playerId: PlayerId, count: number, rested: boolean, cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, { type: "DON_ADD", playerId, count, rested, cause, bind });
 }
 
-/**
- * Rests one or more DON for a player, moving active DON from the active zone to the rested zone.
- * @param state - Game state
- * @param playerId - Player to rest DON for
- * @param count - Number of DON to rest
- * @param signalCause - Reason for resting DON (game rule or card effect)
- * @returns Game state with DON moved from active to rested
- */
-export function donRest(state: GameState, playerId: PlayerId, count: number, signalCause: SignalCause): GameState {
-    if (count < 0) throw new InvalidActionError(`Cannot request to rest a negative amount of don`);
-    const activeCount = getZoneArray(state, playerId, "DON_ACTIVE").length;
-    if (count > activeCount) {
-        throw new InvalidActionError(`${count} DON requested to be rested but player ${playerId} only has ${activeCount} active`);
+export const donAdd = (state: GameState, frame: FrameOf<"DON_ADD">) => {
+    const count = frame.remaining ?? frame.count;
+    if (count < 0 || frame.count < 0) throw new EngineError(`Cannot request to add a negative amount of don`);
+    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot add a non-integer number of don`);
+    const donDeck = getZoneArray(state, frame.playerId, "DON_DECK");
+    const requested = donDeck.slice(0, frame.count).map(id => captureSnapshot(state, id));
+    const applied = count <= frame.count ? requested.slice(0, count) : donDeck.slice(0, count).map(id => captureSnapshot(state, id));
+    if (applied.length === 0) return { state, result: { requested, applied } };
+    for (const don of applied) {
+        state = moveCard(state, don.instanceId, frame.rested ? "DON_RESTED" : "DON_ACTIVE", "TOP");
     }
-    const donRested = [];
-    for (let i = 0; i < count; i++) {
-        const topActiveDon = getZoneArray(state, playerId, "DON_ACTIVE")[0];
-        donRested.push(topActiveDon);
-        state = moveCard(state, topActiveDon, "DON_RESTED", "TOP");
-    }
-    if (donRested.length === 0) return state;
-    return emit(state, { type: "DON_RESTED", instanceIds: donRested, controller: playerId, cause: signalCause })
+    state = emit(state, { type: "DON_ADDED", subjects: applied, rested: frame.rested, controller: frame.playerId, cause: frame.cause });
+    return { state, result: { requested, applied } };
 }
 
-/**
- * Sets one or more DON as active for a player, moving rested DON from the rested zone to the active zone.
- * @param state - Game state
- * @param playerId - Player to set DON as active for
- * @param count - Number of DON to set as active
- * @param signalCause - Reason for setting DON as active (game rule or card effect)
- * @returns Game state with DON moved from rested to active
- */
-export function donSetActive(state: GameState, playerId: PlayerId, count: number, signalCause: SignalCause): GameState {
-    if (count < 0) throw new InvalidActionError(`Cannot request to set active a negative amount of don`);
-    const restedCount = getZoneArray(state, playerId, "DON_RESTED").length;
-    if (count > restedCount) {
-        throw new InvalidActionError(`${count} DON requested to be set as active but player ${playerId} only has ${restedCount} rested`);
-    }
-    const donActivated = [];
-    for (let i = 0; i < count; i++) {
-        const topRestedDon = getZoneArray(state, playerId, "DON_RESTED")[0];
-        donActivated.push(topRestedDon);
-        state = moveCard(state, topRestedDon, "DON_ACTIVE", "TOP");
-    }
-    if (donActivated.length === 0) return state;
-    return emit(state, { type: "DON_SET_ACTIVE", instanceIds: donActivated, controller: playerId, cause: signalCause })
+export function pushDonRest(state: GameState, playerId: PlayerId, count: number, cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, {type: "DON_REST", playerId, count, cause, bind});
 }
 
-/**
- * Takes a list of DON ids and returns them to the DON deck
- * @param state - Game state
- * @param playerId - Player to return DON for
- * @param donIds - List of DON ids to be returned
- * @param signalCause - Reason for returning DON (game rule or card effect)
- * @returns Game state with the DON returned to the DON deck
- */
-export function donReturn(state: GameState, playerId: PlayerId, donIds: CardInstanceId[], signalCause: SignalCause): GameState {
-    for (const donId of donIds) {
-        const don = getCardInstance(state, donId);
-        if (don.class !== "DON") throw new InvalidActionError(`Cannot return non-DON instance ${donId} to DON deck`);
+export const donRest = (state: GameState, frame: FrameOf<"DON_REST">) => {
+    const count = frame.remaining ?? frame.count;
+    if (count < 0 || frame.count < 0) throw new EngineError(`Cannot request to rest a negative amount of don`);
+    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot rest a non-integer number of don`);
+    const activeDon = getZoneArray(state, frame.playerId, "DON_ACTIVE");
+    if (count > activeDon.length || frame.count > activeDon.length) {
+        throw new EngineError(`More DON requested to be rested than player ${frame.playerId} has active (count: ${frame.count}, remaining: ${frame.remaining ?? frame.count})`);
+    }
+    const requested = activeDon.slice(0, frame.count).map(id => captureSnapshot(state, id));
+    const applied = count <= frame.count ? requested.slice(0, count) : activeDon.slice(0, count).map(id => captureSnapshot(state, id));
+    if (applied.length === 0) return { state, result: {requested, applied }};
+    for (const don of applied) {
+        state = moveCard(state, don.instanceId, "DON_RESTED", "TOP");
+    }
+    state = emit(state, { type: "DON_RESTED", subjects: applied, controller: frame.playerId, cause: frame.cause });
+    return { state, result: {requested, applied }};
+}
+
+export function pushDonSetActive(state: GameState, playerId: PlayerId, count: number, cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, { type: "DON_SET_ACTIVE", playerId, count, cause, bind });
+}
+export const donSetActive = (state: GameState, frame: FrameOf<"DON_SET_ACTIVE">) => {
+    const count = frame.remaining ?? frame.count;
+    if (count < 0 || frame.count < 0) throw new EngineError(`Cannot request to rest a negative amount of don`);
+    if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot rest a non-integer number of don`);
+    const restedDon = getZoneArray(state, frame.playerId, "DON_RESTED");
+    if (count > restedDon.length || frame.count > restedDon.length) {
+        throw new EngineError(`More DON requested to be set active than player ${frame.playerId} has rested (count: ${frame.count}, remaining: ${frame.remaining ?? frame.count})`);
+    }
+    const requested = restedDon.slice(0, frame.count).map(id => captureSnapshot(state, id));
+    const applied = count <= frame.count ? requested.slice(0, count) : restedDon.slice(0, count).map(id => captureSnapshot(state, id));
+    if (applied.length === 0) return { state, result: {requested, applied }};
+    for (const don of applied) {
+        state = moveCard(state, don.instanceId, "DON_ACTIVE", "TOP");
+    }
+    state = emit(state, { type: "DON_SET_ACTIVE", subjects: applied, controller: frame.playerId, cause: frame.cause });
+    return { state, result: {requested, applied }};
+}
+
+export function pushDonReturn(state: GameState, playerId: PlayerId, donIds: CardInstanceId[], cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, { type: "DON_RETURN", playerId, donIds, cause, bind });
+}
+
+export const donReturn = (state: GameState, frame: FrameOf<"DON_RETURN">) => {
+    const donIds = frame.remaining ?? frame.donIds;
+    const requested = frame.donIds.map(donId => snapshotDonReturnable(state, frame, donId));
+    const applied = donIds.map(donId => snapshotDonReturnable(state, frame, donId));
+    for (const don of applied) {
         if (don.attachedTo !== null) {
-            state = detachDon(state, donId, "DON_DECK");
+            state = detachDon(state, don.instanceId, "DON_DECK");
         }
         else {
-            state = moveCard(state, donId, "DON_DECK", "TOP");
+            state = moveCard(state, don.instanceId, "DON_DECK", "TOP");
         }
     }
-    return emit(state, { type: "DON_RETURNED", instanceIds: donIds, controller: playerId, cause: signalCause});
+    if (applied.length === 0) return { state, result: { requested, applied } };
+    state = emit(state, { type: "DON_RETURNED", subjects: applied, controller: frame.playerId, cause: frame.cause});
+    return { state, result: { requested, applied } };
+}
+
+function snapshotDonReturnable(state: GameState, frame: FrameOf<"DON_RETURN">, donId: CardInstanceId): CardSnapshot {
+    const snapshot = captureSnapshot(state, donId);
+    if (snapshot.class !== "DON") throw new EngineError(`Cannot return non-DON instance ${donId} to DON deck`);
+    if (snapshot.zoneAtCapture === "DON_DECK") throw new EngineError(`${donId} is located in the DON deck and cannot be returned`);
+    if (snapshot.controller !== frame.playerId) throw new EngineError(`${frame.playerId} requested the DON of ${snapshot.controller} to be returned`);
+    return snapshot;
 }
 
 /**
@@ -164,7 +162,7 @@ export function donRefresh(state: GameState, playerId: PlayerId): GameState {
         state = moveCard(state, donId, "DON_ACTIVE", "TOP");
         refreshedDon.push(donId);
     }
-    return emit(state, { type: "DON_SET_ACTIVE", instanceIds: refreshedDon, controller: playerId, cause: { kind: "RULE" } });
+    return emit(state, { type: "DON_SET_ACTIVE", subjects: [], controller: playerId, cause: { kind: "RULE" } });
     
 }
 
