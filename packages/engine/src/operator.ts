@@ -1,5 +1,5 @@
 import { FrameOf, GameState, OperationFrame, OperationResult } from "./types";
-import { donAdd, donRest, donReturn, donSetActive, drawCards } from "./game/operations";
+import { donAdd, donAttach, donRest, donReturn, donSetActive, drawCards } from "./game/operations";
 import { bindLocal, peekOperationFrame, popOperationFrame } from "./game/mechanics";
 
 export type OperationHandler<T extends OperationFrame["type"]> = (state: GameState, frame: FrameOf<T>) => { state: GameState; result: OperationResult };
@@ -13,7 +13,8 @@ export const OPERATION_HANDLERS: { [T in OperationFrame["type"]]: OperationHandl
     DON_ADD: donAdd,
     DON_REST: donRest,
     DON_SET_ACTIVE: donSetActive,
-    DON_RETURN: donReturn
+    DON_RETURN: donReturn,
+    DON_ATTACH: donAttach,
 };
 
 export function executeOperation(state: GameState): GameState {

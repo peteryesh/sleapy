@@ -74,7 +74,7 @@ function step(state: GameState): GameState {
                 // deal starting hand, this is the only point that start game and empty hand will be true
                 if (state.playerZones[playerId].hand.length <= 0) {
                     state = shuffleDeck(state, playerId);
-                    state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+                    state = pushDrawCards(state, playerId, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
                 }
                 // return if any player has not made mulligan decision
                 if (state.setup.mulligan[playerId] === "PENDING") {

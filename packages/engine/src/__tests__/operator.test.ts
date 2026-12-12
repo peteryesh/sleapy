@@ -26,7 +26,7 @@ describe("executeOperation", () => {
         it("pops the frame and runs its handler", () => {
             state = makeZoneState({ p1: { deck: 5 } });
             const top = state.playerZones["p1"].deck[0];
-            const next = executeOperation(pushDrawCards(state, "p1", 1, RULE));
+            const next = executeOperation(pushDrawCards(state, "p1", "p1", 1, RULE));
 
             expect(next.operationStack).toEqual([]);
             expectOnlyIn(next, top, "p1", "HAND");
@@ -34,8 +34,8 @@ describe("executeOperation", () => {
         });
         it("runs only the top frame", () => {
             state = makeZoneState();
-            let next = pushDrawCards(state, "p1", 1, RULE);
-            next = pushDrawCards(next, "p2", 1, RULE);
+            let next = pushDrawCards(state, "p1", "p1", 1, RULE);
+            next = pushDrawCards(next, "p2", "p2", 1, RULE);
             next = executeOperation(next);
 
             expect(next.operationStack).toEqual([drawFrame()]);
@@ -45,8 +45,8 @@ describe("executeOperation", () => {
         it("drains frames last in, first out", () => {
             state = { ...makeZoneState({ p1: { deck: 5 } }), currentEffect: makeEffectContext() };
             const deck = state.playerZones["p1"].deck;
-            let next = pushDrawCards(state, "p1", 1, EFFECT, "first");
-            next = pushDrawCards(next, "p1", 1, EFFECT, "second");
+            let next = pushDrawCards(state, "p1", "p1", 1, EFFECT, "first");
+            next = pushDrawCards(next, "p1", "p1", 1, EFFECT, "second");
             next = runStack(next);
 
             expect(next.currentEffect!.locals["second"].applied.map(s => s.instanceId)).toEqual([deck[0]]);
@@ -62,7 +62,7 @@ describe("executeOperation", () => {
         it("records the whole result under bind on the current effect", () => {
             state = { ...makeZoneState({ p1: { deck: 5 } }), currentEffect: makeEffectContext() };
             const top = state.playerZones["p1"].deck.slice(0, 2);
-            const next = executeOperation(pushDrawCards(state, "p1", 2, EFFECT, "drawn"));
+            const next = executeOperation(pushDrawCards(state, "p1", "p1", 2, EFFECT, "drawn"));
 
             expect(next.currentEffect!.locals).toEqual({
                 drawn: { requested: snapshotsOf(state, top), applied: snapshotsOf(state, top) },
@@ -70,19 +70,19 @@ describe("executeOperation", () => {
         });
         it("records an empty result when the operation did nothing", () => {
             state = { ...makeZoneState({ p1: { deck: 0 } }), currentEffect: makeEffectContext() };
-            const next = executeOperation(pushDrawCards(state, "p1", 2, EFFECT, "drawn"));
+            const next = executeOperation(pushDrawCards(state, "p1", "p1", 2, EFFECT, "drawn"));
 
             expect(next.currentEffect!.locals).toEqual({ drawn: { requested: [], applied: [] } });
         });
         it("leaves locals untouched when the frame has no bind", () => {
             state = { ...makeZoneState({ p1: { deck: 5 } }), currentEffect: makeEffectContext() };
-            const next = executeOperation(pushDrawCards(state, "p1", 2, EFFECT));
+            const next = executeOperation(pushDrawCards(state, "p1", "p1", 2, EFFECT));
 
             expect(next.currentEffect!.locals).toEqual({});
         });
         it("throws when a frame carries bind but no effect is resolving", () => {
             state = makeZoneState({ p1: { deck: 5 } });
-            expect(() => executeOperation(pushDrawCards(state, "p1", 1, RULE, "drawn"))).toThrow(Error);
+            expect(() => executeOperation(pushDrawCards(state, "p1", "p1", 1, RULE, "drawn"))).toThrow(Error);
         });
     });
 });

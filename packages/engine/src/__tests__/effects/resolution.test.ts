@@ -220,6 +220,7 @@ describe("execute operations", () => {
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
+                player: "SELF",
                 amount: { kind: "LITERAL", value: 2 },
             });
 
@@ -238,6 +239,7 @@ describe("execute operations", () => {
             // two cards sit in CHARACTERS: the source and the ally
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
+                player: "SELF",
                 amount: { kind: "COUNT", zones: ["CHARACTERS"], filter: { kind: "ANY" } },
             });
 
@@ -251,6 +253,7 @@ describe("execute operations", () => {
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
+                player: "SELF",
                 amount: { kind: "LITERAL", value: 1 },
             });
 
@@ -266,6 +269,7 @@ describe("execute operations", () => {
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
+                player: "SELF",
                 amount: { kind: "LITERAL", value: 1 },
             });
 
@@ -285,6 +289,7 @@ describe("execute operations", () => {
 
             const next = executeResolution(state, ctx, {
                 type: "DRAW",
+                player: "SELF",
                 amount: { kind: "LITERAL", value: 0 },
             });
 
@@ -538,6 +543,7 @@ describe("execute operations", () => {
 
         const next = executeResolution(withEffectInFlight, ctx, {
             type: "DRAW",
+            player: "SELF",
             amount: { kind: "LITERAL", value: 1 },
         });
 
@@ -565,7 +571,7 @@ describe("executeOperation", () => {
         const { state, source } = board();
         const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId, oncePerTurn: true });
 
-        const next = executeOperation(state, ctx, { type: "DRAW", amount: { kind: "LITERAL", value: 1 } });
+        const next = executeOperation(state, ctx, { type: "DRAW", player: "SELF", amount: { kind: "LITERAL", value: 1 } });
 
         expect(next.playerZones["p1"].hand).toHaveLength(1);
         expect(next.effectsUsedThisTurn).toEqual([]);
@@ -742,7 +748,7 @@ describe("consumeEffect", () => {
     it("executeResolution consumes once per effect, not once per step", () => {
         const { state, source } = board();
         const ctx = makeEffectContext({ controller: "p1", sourceId: source.instanceId, effectId: "e1", oncePerTurn: true });
-        const draw = { type: "DRAW" as const, amount: { kind: "LITERAL" as const, value: 1 } };
+        const draw = { type: "DRAW" as const, player: "SELF" as const, amount: { kind: "LITERAL" as const, value: 1 } };
 
         const next = executeResolution(executeResolution(state, ctx, draw), ctx, draw);
 

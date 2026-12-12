@@ -1,8 +1,9 @@
 import { EngineError, InvalidActionError } from "../../../errors";
-import { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, Zone, StackPosition, FrameOf } from "../../../types";
+import { CardSnapshot, GameState, PlayerId, SignalCause, CardInstanceId, Zone, StackPosition, FrameOf, Side } from "../../../types";
 import { emit } from "../../emitter";
-import { getCardInstance, getZoneArray, moveCard, pushOperationFrame } from "../../mechanics";
+import { getCardInstance, getOpponent, getZoneArray, moveCard, pushOperationFrame } from "../../mechanics";
 import { captureSnapshot } from "../../snapshot";
+import { captureTargets, TargetRule } from "../targets";
 
 
 export function _cardsMoveToHand(state: GameState, playerId: PlayerId, subjects: CardSnapshot[], fromZone: Zone, signalCause: SignalCause): GameState {
@@ -26,17 +27,19 @@ export function _cardsMoveToHand(state: GameState, playerId: PlayerId, subjects:
  * @param signalCause - Reason for drawing cards (game rule or card effect)
  * @returns Game state with cards drawn from the deck and placed into the target player's hand
  */
-export function pushDrawCards(state: GameState, playerId: PlayerId, count: number, cause: SignalCause, bind?: string): GameState {
-    return pushOperationFrame(state, { type: "DRAW", playerId, count, cause, bind });
+export function pushDrawCards(state: GameState, requester: PlayerId, playerId: PlayerId, count: number, cause: SignalCause, bind?: string): GameState {
+    return pushOperationFrame(state, { type: "DRAW", requester, playerId, count, cause, bind });
 }
 
 export const drawCards = (state: GameState, frame: FrameOf<"DRAW">) => {
     const count = frame.remaining ?? frame.count;
     if (count < 0 || frame.count < 0) throw new EngineError(`Cannot draw a negative number of cards: ${count}`);
     if (!Number.isInteger(count) || !Number.isInteger(frame.count)) throw new EngineError(`Cannot draw a non-integer number of cards`);
+    if (frame.requester !== frame.playerId && frame.cause.kind !== "EFFECT") throw new EngineError(`${frame.requester} attempted to draw for ${frame.playerId} with a cause kind: ${frame.cause.kind}`);
     const deck = getZoneArray(state, frame.playerId, "DECK");
-    const requested = deck.slice(0, frame.count).map(id => captureSnapshot(state, id));
-    const applied = count <= frame.count ? requested.slice(0, count) : deck.slice(0, count).map(id => captureSnapshot(state, id));
+    const drawTargetRule: TargetRule = {classes: ["CHARACTER", "STAGE", "EVENT"], zones: ["DECK"]};
+    const requested = captureTargets(state, deck.slice(0, frame.count), drawTargetRule);
+    const applied = count <= frame.count ? requested.slice(0, count) : captureTargets(state, deck.slice(0, count), drawTargetRule);
     if (applied.length === 0) return { state, result: { requested, applied } };
     state = _cardsMoveToHand(state, frame.playerId, applied, "DECK", frame.cause);
     state = emit(state, {type: "CARDS_DRAWN", subjects: applied, controller: frame.playerId, cause: frame.cause});

@@ -1,7 +1,7 @@
 import type { GameState } from '../../types/state';
 import type { GameAction } from '../../types/action';
 import { InvalidActionError } from '../../errors';
-import { playCard, donAttach, declareAttack, declareBlocker, playCounter, sendTriggerToHand, sendTriggerToTrash, enterEndOfTurnPhase, enterCounterPhase, enterBattleResolutionPhase, enterBlockerPhase, resolveBattle, displaceCard } from '../operations';
+import { playCard, declareAttack, declareBlocker, playCounter, sendTriggerToHand, sendTriggerToTrash, enterEndOfTurnPhase, enterCounterPhase, enterBattleResolutionPhase, enterBlockerPhase, resolveBattle, displaceCard, pushDonAttach } from '../operations';
 import { getZoneArray, promoteEffect, pushTarget, selectQueuedEffect } from '../mechanics';
 import { captureSnapshot } from '../snapshot';
 
@@ -20,7 +20,7 @@ export function applySelectDisplaceOnField(state: GameState, action: Extract<Gam
 // Attach DON
 export function applyAttachDon(state: GameState, action: Extract<GameAction, { type: "ATTACH_DON" }>): GameState {
     const donIds = getZoneArray(state, action.playerId, "DON_ACTIVE").slice(0, action.count);
-    return donAttach(state, action.playerId, donIds, action.destinationId, "DON_ACTIVE", { kind: "PLAYER" });
+    return pushDonAttach(state, action.playerId, donIds, action.destinationId, "DON_ACTIVE", { kind: "PLAYER" });
 }
 
 // Declare attack

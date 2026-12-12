@@ -57,7 +57,7 @@ function listenerDef(): Record<string, CardDef> {
                 }],
                 oncePerTurn: false,
                 steps: [
-                    { kind: "RESOLUTION", operation: { type: "DRAW", amount: { kind: "SUBJECT_COUNT" } } },
+                    { kind: "RESOLUTION", operation: { type: "DRAW", player: "SELF", amount: { kind: "SUBJECT_COUNT" } } },
                 ],
             },
         },

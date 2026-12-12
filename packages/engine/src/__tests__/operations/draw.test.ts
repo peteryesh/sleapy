@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import type { GameState } from "../../types/state";
-import type { FrameOf } from "../../types";
+import type { FrameOf, PlayerId } from "../../types";
+import { pushOperationFrame } from "../../game/mechanics";
+import { executeOperation } from "../../operator";
 import {
     _cardsMoveToHand,
     drawCards,
     pushDrawCards,
 } from "../../game/operations/zones/hand";
 import {
-    createTestState, drawFrame, expectOnlyIn, makeCharacterInstance, makeDonInstance, makeLeaderInstance,
-    makeZoneState, resetIds, snapshotsOf, zonesFromInstances,
+    createTestState, drawFrame, EFFECT_CAUSE, expectOnlyIn, NON_EFFECT_CAUSES, makeCharacterInstance, makeDonInstance, makeLeaderInstance,
+    makeCorruptSourceBoard, makeZoneState, resetIds, snapshotsOf, type SourceCorruption, zonesFromInstances,
 } from "../helpers";
 import { captureSnapshot } from "../../game/snapshot";
 import { assertValidGameState } from "../invariants";
@@ -131,33 +133,33 @@ const RULE = { kind: "RULE" } as const;
 describe("pushDrawCards", () => {
     it("pushes exactly one DRAW frame carrying its arguments", () => {
         state = makeZoneState();
-        const next = pushDrawCards(state, "p1", 2, RULE);
+        const next = pushDrawCards(state, "p1", "p1", 2, RULE);
         expect(next.operationStack).toEqual([drawFrame({ count: 2 })]);
     });
     it("carries bind onto the frame", () => {
         state = makeZoneState();
-        const next = pushDrawCards(state, "p1", 2, RULE, "drawn");
+        const next = pushDrawCards(state, "p1", "p1", 2, RULE, "drawn");
         expect(next.operationStack).toEqual([drawFrame({ count: 2, bind: "drawn" })]);
     });
     it("never sets remaining, which only a replacement writes", () => {
         state = makeZoneState();
-        const next = pushDrawCards(state, "p1", 2, RULE);
+        const next = pushDrawCards(state, "p1", "p1", 2, RULE);
         expect(next.operationStack[0]).not.toHaveProperty("remaining");
     });
     it("still pushes a frame for a count of 0", () => {
         state = makeZoneState();
-        const next = pushDrawCards(state, "p1", 0, RULE);
+        const next = pushDrawCards(state, "p1", "p1", 0, RULE);
         expect(next.operationStack).toEqual([drawFrame({ count: 0 })]);
     });
     it("pushes on top of a frame already on the stack", () => {
         state = makeZoneState();
-        let next = pushDrawCards(state, "p1", 1, RULE);
-        next = pushDrawCards(next, "p2", 3, RULE);
+        let next = pushDrawCards(state, "p1", "p1", 1, RULE);
+        next = pushDrawCards(next, "p2", "p2", 3, RULE);
         expect(next.operationStack).toEqual([drawFrame(), drawFrame({ playerId: "p2", count: 3 })]);
     });
     it("leaves every zone untouched", () => {
         state = makeZoneState({ p1: { deck: 5, hand: 2 } });
-        const next = pushDrawCards(state, "p1", 3, RULE);
+        const next = pushDrawCards(state, "p1", "p1", 3, RULE);
         expect(next.playerZones).toEqual(state.playerZones);
         expect(next.instances).toEqual(state.instances);
     });
@@ -356,6 +358,97 @@ describe("drawCards (handler)", () => {
         it.each([NaN, 1.5, Infinity])("throws for a remaining of %s", (remaining) => {
             state = makeZoneState({ p1: { deck: 5 } });
             expect(() => drawCards(state, drawFrame({ count: 3, remaining }))).toThrow(Error);
+        });
+    });
+
+
+    // requester is who asked; playerId is whose deck. Outside an effect a player only
+    // ever draws for themself, so a mismatch is an engine bug. Run through the executor,
+    // so these hold wherever the check lives (handler or executeOperation).
+    describe("requester against playerId", () => {
+        const execute = (frame: FrameOf<"DRAW">) => executeOperation(pushOperationFrame(state, frame));
+
+        it.each(NON_EFFECT_CAUSES)("throws when one player requests another's draw under $kind", (cause) => {
+            state = makeZoneState({ p1: { deck: 5 }, p2: { deck: 5 } });
+            expect(() => execute(drawFrame({ requester: "p1", playerId: "p2", count: 1, cause }))).toThrow(Error);
+        });
+        it.each(NON_EFFECT_CAUSES)("draws from the requester's own deck under $kind", (cause) => {
+            state = makeZoneState({ p1: { deck: 5 }, p2: { deck: 5 } });
+            const top = state.playerZones["p2"].deck[0];
+            const next = execute(drawFrame({ requester: "p2", playerId: "p2", count: 1, cause }));
+
+            expectOnlyIn(next, top, "p2", "HAND");
+        });
+        it("lets an effect make another player draw from their own deck", () => {
+            state = makeZoneState({ p1: { deck: 5, hand: 1 }, p2: { deck: 5 } });
+            const top = state.playerZones["p2"].deck.slice(0, 2);
+            const next = execute(drawFrame({ requester: "p1", playerId: "p2", count: 2, cause: EFFECT_CAUSE }));
+
+            for (const id of top) expectOnlyIn(next, id, "p2", "HAND");
+            expect(next.playerZones["p1"]).toEqual(state.playerZones["p1"]);
+        });
+        it("lets an effect draw for its own requester", () => {
+            state = makeZoneState({ p1: { deck: 5 }, p2: { deck: 5 } });
+            const top = state.playerZones["p1"].deck[0];
+            const next = execute(drawFrame({ requester: "p1", playerId: "p1", count: 1, cause: EFFECT_CAUSE }));
+
+            expectOnlyIn(next, top, "p1", "HAND");
+        });
+    });
+
+    // drawCards reads the top ids of the deck and captures them through captureTargets
+    // (class, zone, duplicates). A legal board never fails these checks, so each board
+    // here breaks exactly one, at a chosen depth. Only the ids actually read are
+    // validated: the top frame.count ids always (requested), and the top `remaining`
+    // ids when remaining raises the move. A bad card below both is never read.
+    //
+    // These assert that the operation throws, not which check fires. Where the bad card
+    // is also moved, later code backstops capture (moveCard for a wrong zone,
+    // _cardsMoveToHand for DON or a leader). "remaining stops short" is the case where
+    // the card is read but never moved, so only capture can catch it.
+    describe("validating the cards it reads", () => {
+        const deckCard = (controller: PlayerId) => makeCharacterInstance({ controller, currentZone: "DECK" });
+        const CORRUPTIONS: { label: string; corruption: (at: number) => SourceCorruption }[] = [
+            { label: "a DON in the deck", corruption: at => ({ kind: "INTRUDER", at, make: c => makeDonInstance({ controller: c, currentZone: "DECK" }) }) },
+            { label: "a leader in the deck", corruption: at => ({ kind: "INTRUDER", at, make: c => ({ ...makeLeaderInstance({ controller: c }), currentZone: "DECK" }) }) },
+            { label: "a card whose instance names another zone", corruption: at => ({ kind: "WRONG_ZONE", at, zone: "TRASH" }) },
+            { label: "the same id twice", corruption: at => ({ kind: "DUPLICATE", at }) },
+        ];
+        const execute = (s: GameState, frame: FrameOf<"DRAW">) => executeOperation(pushOperationFrame(s, frame));
+
+        describe.each(CORRUPTIONS)("with $label", ({ corruption }) => {
+            const board = (at: number) => makeCorruptSourceBoard("deck", deckCard, corruption(at));
+
+            it("throws when it sits near the top of the deck", () => {
+                // A duplicate needs an id above it, so the shallowest depth is 1.
+                expect(() => execute(board(1), drawFrame({ count: 2 }))).toThrow(Error);
+            });
+            it("throws when it is the last card the count reaches", () => {
+                expect(() => execute(board(2), drawFrame({ count: 3 }))).toThrow(Error);
+            });
+            it("does not throw when it sits just below the count", () => {
+                const s = board(3);
+                const top = s.playerZones["p1"].deck.slice(0, 3);
+                const next = execute(s, drawFrame({ count: 3 }));
+
+                expect(next.playerZones["p1"].hand).toEqual(expect.arrayContaining(top));
+            });
+            it("throws when the original count reaches it, even though remaining stops short", () => {
+                expect(() => execute(board(2), drawFrame({ count: 3, remaining: 1 }))).toThrow(Error);
+            });
+            it("throws when a raised remaining reaches it, even though the original count stops short", () => {
+                expect(() => execute(board(2), drawFrame({ count: 1, remaining: 3 }))).toThrow(Error);
+            });
+            it("does not throw when it sits below both count and remaining", () => {
+                const s = board(3);
+                const top = s.playerZones["p1"].deck.slice(0, 2);
+                const next = execute(s, drawFrame({ count: 1, remaining: 2 }));
+
+                expect(next.playerZones["p1"].hand).toEqual(expect.arrayContaining(top));
+            });
+            it("does not throw for a count of 0", () => {
+                expect(() => execute(board(1), drawFrame({ count: 0 }))).not.toThrow();
+            });
         });
     });
 

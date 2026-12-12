@@ -8,7 +8,7 @@ export const op04: Record<CardId, Record<EffectId, EffectDef>> = {
             activations: [{ signal: "CHARACTER_PLAYED", subjectMatch: { kind: "ANY_OF", filter: { kind: "THIS" } } }],
             oncePerTurn: false,
             steps: [
-                { kind: "RESOLUTION", operation: { type: "DRAW", amount: { kind: "LITERAL", value: 1 } } },
+                { kind: "RESOLUTION", operation: { type: "DRAW", player: "SELF", amount: { kind: "LITERAL", value: 1 } } },
             ],
         },
     },

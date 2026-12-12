@@ -69,7 +69,7 @@ export type GameSignal =
     | { type: "DON_RESTED"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
     | { type: "DON_SET_ACTIVE"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
     | { type: "DON_RETURNED"; subjects: CardSnapshot[]; controller: PlayerId; cause: SignalCause }
-    | { type: "DON_ATTACHED"; instanceIds: CardInstanceId[]; destinationId: CardInstanceId; controller: PlayerId; cause: SignalCause }
+    | { type: "DON_ATTACHED"; subjects: CardSnapshot[]; destinationId: CardInstanceId; controller: PlayerId; cause: SignalCause }
     | { type: "DON_DETACHED"; instanceIds: CardInstanceId[]; originId: CardInstanceId, controller: PlayerId; cause: SignalCause }
 
     // Life & Damage

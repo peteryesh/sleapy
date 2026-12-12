@@ -88,7 +88,7 @@ export function playCard(state: GameState, playerId: PlayerId, instanceId: CardI
         const activeDon = getZoneArray(state, playerId, "DON_ACTIVE");
         if (cardInstance.currentZone !== "HAND") throw new InvalidActionError(`${instanceId} cannot be played directly from ${cardInstance.currentZone}`);
         if (activeDon.length < cost) throw new InvalidActionError(`${instanceId} has a card cost greater than the amount of active DON`);
-        state = pushDonRest(state, playerId, cost, { kind: "RULE" });
+        state = pushDonRest(state, playerId, playerId, cost, { kind: "RULE" });
     }
 
     // Set card as played this turn

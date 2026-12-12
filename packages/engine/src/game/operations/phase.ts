@@ -52,11 +52,11 @@ export function enterDrawPhase(state: GameState): GameState {
     state = setPhase(state, nextPhase);
     state = emit(state, { type: "PHASE_CHANGED", prevPhase, nextPhase, cause: { kind: "RULE" } });
     if (state.turn > 1) {
-        state = pushDonAdd(state, state.turnPlayerId, 2, false, { kind: "RULE" });
-        state = pushDrawCards(state, state.turnPlayerId, 1, { kind: "RULE" });
+        state = pushDonAdd(state, state.turnPlayerId, state.turnPlayerId, 2, false, { kind: "RULE" });
+        state = pushDrawCards(state, state.turnPlayerId, "SELF", 1, { kind: "RULE" });
     }
     else {
-        state = pushDonAdd(state, state.turnPlayerId, 1, false, { kind: "RULE" });
+        state = pushDonAdd(state, state.turnPlayerId, state.turnPlayerId, 1, false, { kind: "RULE" });
     }
     return state;
 }

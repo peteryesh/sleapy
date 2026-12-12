@@ -3,6 +3,7 @@ import { produce } from "immer";
 import type { GameState, PlayerZones } from "../types/state";
 import type { CardInstance, CardDef, CardSnapshot } from "../types/card";
 import type { FrameOf } from "../types/operationFrame";
+import type { SignalCause } from "../types/signal";
 import type { CardId, CardInstanceId, PlayerId, Zone } from "../types/primitives";
 import type { EffectContext, EffectDef, EffectId, EffectStep } from "../types/effect";
 import type { CardFilter, CardStatType, EvalContext, Side, TargetExpression, TargetLimit } from "../types/expression";
@@ -250,7 +251,7 @@ export function makeEffectDef(overrides: Partial<EffectDef> = {}): EffectDef {
 export function makeDrawStep(amount: number): EffectStep {
     return {
         kind: "RESOLUTION",
-        operation: { type: "DRAW", amount: { kind: "LITERAL", value: amount } },
+        operation: { type: "DRAW", player: "SELF", amount: { kind: "LITERAL", value: amount } },
     };
 }
 
@@ -608,25 +609,86 @@ export function makeZoneState(counts: Partial<Record<PlayerId, ZoneCounts>> = {}
     );
 }
 
+// A board that breaks one capture check in p1's `source` zone, for the count operations'
+// validation tests. The zone holds `size` cards from `card`, corrupted at depth `at`:
+//   INTRUDER    an illegal card inserted at `at` (built here, so its definition is
+//               registered; adding one after createTestState would throw from getCardDef)
+//   WRONG_ZONE  the card at `at` stays in the array but its instance names `zone`
+//   DUPLICATE   the id at `at` is replaced by the id above it (so `at` must be >= 1)
+// Both players keep a deck, so the emitter never declares DECKOUT.
+export type SourceCorruption =
+    | { kind: "INTRUDER"; make: (controller: PlayerId) => CardInstance; at: number }
+    | { kind: "WRONG_ZONE"; zone: Zone; at: number }
+    | { kind: "DUPLICATE"; at: number };
+
+export function makeCorruptSourceBoard(
+    source: keyof PlayerZones,
+    card: (controller: PlayerId) => CardInstance,
+    corruption: SourceCorruption,
+    size = 5,
+): GameState {
+    const cards: CardInstance[] = [];
+    for (let i = 0; i < size; i++) cards.push(card("p1"));
+    if (corruption.kind === "INTRUDER") cards.splice(corruption.at, 0, corruption.make("p1"));
+
+    const instances: CardInstance[] = [...cards];
+    for (const player of ["p1", "p2"] as const) {
+        if (source === "deck" && player === "p1") continue;
+        for (let i = 0; i < 5; i++) instances.push(makeCharacterInstance({ controller: player, currentZone: "DECK" }));
+    }
+    const state = createTestState(
+        ["p1", "p2"],
+        Object.fromEntries(instances.map(instance => [instance.instanceId, instance])),
+        zonesFromInstances(instances),
+    );
+
+    const zone = state.playerZones["p1"][source];
+    if (corruption.kind === "WRONG_ZONE") state.instances[zone[corruption.at]].currentZone = corruption.zone;
+    if (corruption.kind === "DUPLICATE") zone[corruption.at] = zone[corruption.at - 1];
+    return state;
+}
+
+// Count-frame builders default `requester` to the frame's playerId: by rule, a player
+// only ever acts on their own zones, so a test that names p2 means "p2 does it" unless
+// it says otherwise. Set requester explicitly to test the cross-player rule.
 export function drawFrame(overrides: Partial<FrameOf<"DRAW">> = {}): FrameOf<"DRAW"> {
-    return { type: "DRAW", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+    const playerId = overrides.playerId ?? "p1";
+    return { type: "DRAW", requester: playerId, playerId, count: 1, cause: { kind: "RULE" }, ...overrides };
 }
 
 export function donAddFrame(overrides: Partial<FrameOf<"DON_ADD">> = {}): FrameOf<"DON_ADD"> {
-    return { type: "DON_ADD", playerId: "p1", count: 1, rested: false, cause: { kind: "RULE" }, ...overrides };
+    const playerId = overrides.playerId ?? "p1";
+    return { type: "DON_ADD", requester: playerId, playerId, count: 1, rested: false, cause: { kind: "RULE" }, ...overrides };
 }
 
 export function donRestFrame(overrides: Partial<FrameOf<"DON_REST">> = {}): FrameOf<"DON_REST"> {
-    return { type: "DON_REST", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+    const playerId = overrides.playerId ?? "p1";
+    return { type: "DON_REST", requester: playerId, playerId, count: 1, cause: { kind: "RULE" }, ...overrides };
 }
 
 export function donSetActiveFrame(overrides: Partial<FrameOf<"DON_SET_ACTIVE">> = {}): FrameOf<"DON_SET_ACTIVE"> {
-    return { type: "DON_SET_ACTIVE", playerId: "p1", count: 1, cause: { kind: "RULE" }, ...overrides };
+    const playerId = overrides.playerId ?? "p1";
+    return { type: "DON_SET_ACTIVE", requester: playerId, playerId, count: 1, cause: { kind: "RULE" }, ...overrides };
 }
 
 export function donReturnFrame(overrides: Partial<FrameOf<"DON_RETURN">> = {}): FrameOf<"DON_RETURN"> {
-    return { type: "DON_RETURN", playerId: "p1", donIds: [], cause: { kind: "RULE" }, ...overrides };
+    return { type: "DON_RETURN", requester: "p1", targets: [], cause: { kind: "RULE" }, ...overrides };
 }
+
+// destinationId has no sensible default, so it is required.
+export function donAttachFrame(overrides: Partial<FrameOf<"DON_ATTACH">> & { destinationId: CardInstanceId }): FrameOf<"DON_ATTACH"> {
+    return { type: "DON_ATTACH", requester: "p1", targets: [], fromDonZone: "DON_ACTIVE", cause: { kind: "RULE" }, ...overrides };
+}
+
+// Every cause kind other than EFFECT. Under these a count operation may only act on the
+// requester's own zone; only an effect can make one player act on the other's.
+export const NON_EFFECT_CAUSES: SignalCause[] = [
+    { kind: "PLAYER" },
+    { kind: "RULE" },
+    { kind: "OVERFLOW" },
+    { kind: "BATTLE", sourceId: "card-battle" },
+];
+export const EFFECT_CAUSE: SignalCause = { kind: "EFFECT", sourceId: "card-effect" };
 
 // The operation's own promise about where a card ended up: in this zone, in no other
 // zone of either player, and the instance agrees. Fails with the list of zones that

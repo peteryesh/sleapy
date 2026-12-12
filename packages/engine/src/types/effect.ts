@@ -1,7 +1,7 @@
 import type { CardInstanceId, PlayerId, Zone, Keyword, StackPosition, LifeOrientation } from './primitives';
 import type { SignalActivation } from './signal';
 import type { CardSnapshot } from './card';
-import type { CardFilter, Condition, AmountExpression, TargetExpression } from './expression';
+import type { CardFilter, Condition, AmountExpression, TargetExpression, Side } from './expression';
 import { OperationResult } from './operationFrame';
 
 export type EffectId = string;
@@ -65,7 +65,7 @@ export type EffectOperation = (
     // Procedural game operations
     | { type: "REORDER"; from: "LOOK"; to: Zone; toPos: StackPosition }
     | { type: "LOOK"; from: Zone; fromPos?: StackPosition; amount: AmountExpression }
-    | { type: "DRAW"; amount: AmountExpression }
+    | { type: "DRAW"; amount: AmountExpression, player: Side }
     // Operations that are able to be used as a cost for effect
     | { type: "ADD_TO_HAND"; targetExpression: TargetExpression; reveal?: boolean }
     | { type: "REST"; targetExpression: TargetExpression }

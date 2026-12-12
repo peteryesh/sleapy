@@ -29,7 +29,7 @@ export function applySelectFirstPlayer(state: GameState, action: Extract<GameAct
 
     for (const playerId of state.turnOrder) {
         state = shuffleDeck(state, playerId);
-        state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+        state = pushDrawCards(state, playerId, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
     }
     return state;
 }
@@ -54,7 +54,7 @@ export function applyMulligan(state: GameState, action: Extract<GameAction, { ty
     
     // Reshuffle and draw new hand
     state = shuffleDeck(state, playerId);
-    state = pushDrawCards(state, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
+    state = pushDrawCards(state, playerId, playerId, OPENING_HAND_SIZE, { kind: "RULE" });
     return state;
 }
 

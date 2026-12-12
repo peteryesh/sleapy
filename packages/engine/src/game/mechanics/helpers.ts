@@ -1,3 +1,4 @@
+import { EngineError } from "../../errors";
 import type { GameState, PlayerId, Zone, CardInstance, CardInstanceId, CardDef } from "../../types";
 
 /**
@@ -49,4 +50,11 @@ export function getPlayersInTurnOrder(state: GameState): PlayerId[] {
     const start = ids.indexOf(state.turnPlayerId);
     if (start === -1) throw new Error(`Turn player ${state.turnPlayerId} not in playerIds`);
     return [...ids.slice(start), ...ids.slice(0, start)];
+}
+
+export function getOpponent(state: GameState, playerId: PlayerId): PlayerId {
+    if (!state.turnOrder.includes(playerId)) throw new EngineError(`${playerId} does not exist in this game`);
+    const oppIds = state.turnOrder.filter(id => id !== playerId);
+    if (oppIds.length !== 1) throw new EngineError(`getOpponent: expected exactly 1 opponent, found ${oppIds.length}`);
+    return oppIds[0];
 }

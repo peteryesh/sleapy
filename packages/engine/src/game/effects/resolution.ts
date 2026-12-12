@@ -2,7 +2,7 @@ import type { CardSnapshot, DecisionPoint, EffectContext, EffectOperation, EvalC
 import { evalAmountExpression, evalTargetExpression } from "../../evaluator";
 import { pushDrawCards } from "../operations";
 import { decrementCapacity, isValidSelection, targetOf } from "./selection";
-import { getCardInstance, setDecisionPoint, getPlayersInTurnOrder, markEffectUsed, removeQueuedEffects } from "../mechanics";
+import { getCardInstance, setDecisionPoint, getPlayersInTurnOrder, markEffectUsed, removeQueuedEffects, getOpponent } from "../mechanics";
 import { captureSnapshot } from "../snapshot";
 
 export function evalContextOf(effectContext: EffectContext): EvalContext {
@@ -60,9 +60,10 @@ export function resolveOperation(state: GameState, effectContext: EffectContext,
     switch (operation.type) {
         case "DRAW": {
             const amount = evalAmountExpression(state, evalContext, operation.amount);
-            // EFFECT, not RULE — emit reads cause.sourceId to attribute wins, so
-            // movement caused by an effect has to name the card that caused it.
-            state = pushDrawCards(state, evalContext.controller, amount, { kind: "EFFECT", sourceId: effectContext.sourceId });
+            const playerId = operation.player === "OPPONENT"
+                ? getOpponent(state, evalContext.controller)
+                : evalContext.controller;
+            state = pushDrawCards(state, evalContext.controller, playerId, amount, { kind: "EFFECT", sourceId: effectContext.sourceId });
             break;
         }
         case "REST":
